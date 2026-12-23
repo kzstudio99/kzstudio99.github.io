@@ -57,6 +57,30 @@
     .day .dow { font-size: 14px; } .day .wx { font-size: 20px; }
     .day .temp { font-size: 15px; } .day .rain { font-size: 13px; }
   }
+  /* スマホ縦持ち: 1列に積んでスクロール */
+  @media (max-width: 760px) {
+    html, body { overflow: auto; height: auto; }
+    #wrap { height: auto; min-height: 100%; padding: 14px; }
+    #main { flex-direction: column; flex: none; }
+    #left { width: 100%; padding-right: 0; }
+    #right { width: 100%; margin-top: 16px; }
+    #date { font-size: 18px; }
+    #clock { font-size: 64px; } #clock small { font-size: 24px; }
+    #nowWeather { font-size: 20px; }
+    .card { margin-top: 12px; }
+    #garbageToday { font-size: 28px; }
+    #garbageTomorrow { font-size: 16px; }
+    #plan { font-size: 16px; }
+    #radarBox { height: 340px; flex: none; }
+    #radarLabel { font-size: 15px; }
+    #radarAttr { font-size: 10px; }
+    #weekLabel { font-size: 18px; }
+    #week { flex-wrap: wrap; }
+    .day { flex: 1 1 28%; margin: 0 6px 8px 0; }
+    .day .dow { font-size: 14px; } .day .wx { font-size: 20px; }
+    .day .temp { font-size: 15px; white-space: nowrap; }
+    .day .rain { font-size: 13px; white-space: nowrap; }
+  }
 </style>
 </head>
 <body>
@@ -339,6 +363,13 @@ function loadRadar() {
 tickClock(); setInterval(tickClock, 1000);
 loadWeather(); setInterval(loadWeather, 30 * 60 * 1000);
 loadRadar(); setInterval(loadRadar, 5 * 60 * 1000);
+var resizeTimer = null, lastW = window.innerWidth;
+window.onresize = function () {
+  if (Math.abs(window.innerWidth - lastW) < 40) return;
+  lastW = window.innerWidth;
+  if (resizeTimer) clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(loadRadar, 600); // 回転・リサイズで地図を敷き直す
+};
 setTimeout(function () { location.reload(); }, 6 * 3600 * 1000); // 長時間表示のメモリ対策
 </script>
 </body>
