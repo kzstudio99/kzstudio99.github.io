@@ -39,7 +39,7 @@
     padding: 10px 6px; margin-right: 10px; text-align: center; }
   .day:last-child { margin-right: 0; }
   .day .dow { font-size: 24px; color: #9fc3ff; }
-  .day .wx { font-size: 36px; font-weight: bold; margin: 4px 0; }
+  .day .wx { font-size: 30px; font-weight: bold; margin: 4px 0; }
   .day .temp { font-size: 24px; }
   .day .rain { font-size: 22px; color: #7fd0ff; }
   .sat { color: #7fd0ff !important; } .sun { color: #ff9a9a !important; }
@@ -209,13 +209,64 @@ function wxText(code) {
   if (code === 1 || code === 2) return '晴れ時々曇り';
   if (code === 3) return '曇り';
   if (code === 45 || code === 48) return '霧';
-  if (code >= 51 && code <= 57) return '霧雨';
+  if (code >= 51 && code <= 57) return '弱い雨';
   if (code >= 61 && code <= 67) return '雨';
   if (code >= 71 && code <= 77) return '雪';
   if (code >= 80 && code <= 82) return 'にわか雨';
   if (code === 85 || code === 86) return '雪';
   if (code >= 95) return '雷雨';
   return '—';
+}
+
+// 1時間ごとの天気コードから「晴れ時々曇り」「曇りのち雨」式の表現を作る
+function wxCategory(code) {
+  if (code === 0 || code === 1) return '晴れ';
+  if (code === 2 || code === 3 || code === 45 || code === 48) return '曇り';
+  if (code >= 71 && code <= 77 || code === 85 || code === 86) return '雪';
+  if (code >= 95) return '雷雨';
+  return '雨';
+}
+function wxDaily(codes) {
+  // codes: その日の6時〜18時の天気コード配列
+  if (!codes || !codes.length) return null;
+  var counts = {}, order = [];
+  for (var i = 0; i < codes.length; i++) {
+    var c = wxCategory(codes[i]);
+    if (!counts[c]) { counts[c] = 0; order.push(c); }
+    counts[c]++;
+  }
+  var sorted = order.slice().sort(function (a, b) { return counts[b] - counts[a]; });
+  var main = sorted[0], sub = sorted[1];
+  if (!sub || counts[sub] <= 2) {
+    if (main === '曇り' && counts['雨'] >= 2) return '曇り時々雨';
+    if (main === '晴れ' && counts['曇り'] >= 3) return '晴れ時々曇り';
+    return main;
+  }
+  // 前半・後半で優勢が入れ替われば「のち」、そうでなければ「時々」
+  var half = Math.floor(codes.length / 2);
+  function dominant(list) {
+    var m = {}, best = null;
+    for (var j = 0; j < list.length; j++) {
+      var cc = wxCategory(list[j]);
+      m[cc] = (m[cc] || 0) + 1;
+      if (!best || m[cc] > m[best]) best = cc;
+    }
+    return best;
+  }
+  var first = dominant(codes.slice(0, half));
+  var second = dominant(codes.slice(half));
+  function countCat(list, cat) {
+    var n = 0;
+    for (var j = 0; j < list.length; j++) if (wxCategory(list[j]) === cat) n++;
+    return n;
+  }
+  // 後半の天気が前半にほぼ無く、前半の天気が後半にほぼ無いときだけ「のち」
+  if (first !== second && counts[second] >= 3 &&
+      countCat(codes.slice(0, half), second) <= 1 &&
+      countCat(codes.slice(half), first) <= 1) {
+    return first + 'のち' + second;
+  }
+  return main + '時々' + sub;
 }
 
 function getJSON(url, ok, ng) {
@@ -235,6 +286,7 @@ function getJSON(url, ok, ng) {
 function loadWeather() {
   var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + LAT + '&longitude=' + LON +
     '&current=temperature_2m,weather_code,precipitation' +
+    '&hourly=weather_code' +
     '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
     '&timezone=Asia%2FTokyo&forecast_days=7';
   getJSON(url, function (d) {
@@ -246,9 +298,20 @@ function loadWeather() {
       var p = d.daily.time[i].split('-');
       var dt = new Date(+p[0], +p[1] - 1, +p[2]);
       var cls = dt.getDay() === 0 ? 'sun' : (dt.getDay() === 6 ? 'sat' : '');
+      var dayCodes = [];
+      if (d.hourly && d.hourly.time) {
+        for (var h = 0; h < d.hourly.time.length; h++) {
+          var ht = d.hourly.time[h]; // 2026-12-24T06:00
+          if (ht.substr(0, 10) === d.daily.time[i]) {
+            var hour = +ht.substr(11, 2);
+            if (hour >= 6 && hour <= 18) dayCodes.push(d.hourly.weather_code[h]);
+          }
+        }
+      }
+      var wx = wxDaily(dayCodes) || wxText(d.daily.weather_code[i]);
       html += '<div class="day"><div class="dow ' + cls + '">' +
         (i === 0 ? '今日' : (+p[1]) + '/' + (+p[2]) + '（' + DOW[dt.getDay()] + '）') +
-        '</div><div class="wx">' + wxText(d.daily.weather_code[i]) + '</div>' +
+        '</div><div class="wx">' + wx + '</div>' +
         '<div class="temp"><span style="color:#ff9a9a">' + Math.round(d.daily.temperature_2m_max[i]) +
         '°</span> / <span style="color:#7fd0ff">' + Math.round(d.daily.temperature_2m_min[i]) + '°</span></div>' +
         '<div class="rain">雨 ' + (d.daily.precipitation_probability_max[i] == null ? '—' :
