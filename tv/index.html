@@ -179,7 +179,7 @@
     </div>
     <div class="card" id="planCard">
       <h2>予定</h2>
-      <div id="plan">予定の出し方は相談中です</div>
+      <div id="plan">予定を読み込み中…</div>
     </div>
   </div>
   <div id="weekLabel">週間天気予報</div>
@@ -606,6 +606,54 @@ function rotateComment(reset) {
   commentIdx++;
 }
 setInterval(function () { rotateComment(false); }, 15000);
+
+var PLAN_CAL = '45a6f6c5f0450499ccc1cd60263535b2dd209328a0e73de715e7b45ef3f72f3b@group.calendar.google.com';
+function parseIcsDate(v) {
+  // 20261225T100000 / 20261225T010000Z / 20261225
+  var m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?/.exec(v);
+  if (!m) return null;
+  if (m[7]) return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]));
+  return new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
+}
+function loadPlan() {
+  var url = 'https://calendar.google.com/calendar/ical/' +
+    encodeURIComponent(PLAN_CAL) + '/public/basic.ics?_=' + new Date().getTime();
+  var xhr = new XMLHttpRequest();
+  xhr.open('GET', url, true);
+  xhr.onreadystatechange = function () {
+    if (xhr.readyState !== 4) return;
+    var el = document.getElementById('plan');
+    if (xhr.status < 200 || xhr.status >= 300) { el.textContent = '予定を取得できませんでした'; return; }
+    var text = xhr.responseText.replace(/\r\n[ \t]/g, '').replace(/\n[ \t]/g, '');
+    var blocks = text.split('BEGIN:VEVENT');
+    var now = new Date(); var horizon = new Date(now.getTime() + 7 * 86400000);
+    var items = [];
+    for (var i = 1; i < blocks.length; i++) {
+      var b = blocks[i];
+      var sm = /^SUMMARY[^:\r\n]*:(.*)$/m.exec(b);
+      var dm = /^DTSTART[^:\r\n]*:(.*)$/m.exec(b);
+      if (!sm || !dm) continue;
+      var dt = parseIcsDate(dm[1].replace(/\s/g, ''));
+      if (!dt || dt < new Date(now.getFullYear(), now.getMonth(), now.getDate()) || dt > horizon) continue;
+      items.push({ dt: dt, title: sm[1].replace(/\\,/g, ',').replace(/\\n/g, ' ') });
+    }
+    items.sort(function (a, b2) { return a.dt - b2.dt; });
+    if (!items.length) { el.textContent = '今週の予定はありません'; return; }
+    var lines = [];
+    for (var j = 0; j < Math.min(items.length, 3); j++) {
+      var d = items[j].dt;
+      var sameDay = d.toDateString() === now.toDateString();
+      var when = sameDay ? '今日' : (d.getMonth() + 1) + '/' + d.getDate() + '（' + DOW[d.getDay()] + '）';
+      var time = (d.getHours() || d.getMinutes()) ? ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) : '';
+      lines.push(when + time + ' ' + items[j].title);
+    }
+    el.textContent = lines.join('\n');
+  };
+  xhr.onerror = function () { document.getElementById('plan').textContent = '予定を取得できませんでした'; };
+  try { xhr.timeout = 8000; } catch (e) {}
+  xhr.send();
+}
+loadPlan(); setInterval(loadPlan, 30 * 60 * 1000);
 </script>
 </body>
 </html>
