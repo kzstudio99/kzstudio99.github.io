@@ -3,113 +3,171 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>おうち表示板</title>
+<title>ヤニねこのお天気</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { height: 100%; background: #0b1220; color: #eef4ff;
+  html, body { height: 100%; color: #fff;
+    background: linear-gradient(160deg, #0a2a6b 0%, #0d3f8f 55%, #1273c9 100%);
     font-family: "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif; overflow: hidden; }
-  #wrap { height: 100%; padding: 18px 22px; display: flex; flex-direction: column; }
-  #main { flex: 1; display: flex; min-height: 0; }
-  #left { width: 36%; padding-right: 20px; display: flex; flex-direction: column; }
-  #right { width: 64%; display: flex; flex-direction: column; min-height: 0; }
-  #date { font-size: 34px; color: #9fc3ff; }
-  #clock { font-size: 128px; font-weight: bold; line-height: 1.05; letter-spacing: 2px; }
-  #clock small { font-size: 44px; color: #9fc3ff; }
-  .card { background: #16233c; border: 1px solid #2a3f66; border-radius: 14px;
-    padding: 14px 18px; margin-top: 16px; }
-  .card h2 { font-size: 24px; color: #9fc3ff; margin-bottom: 8px; font-weight: normal; }
-  #garbageToday { font-size: 44px; font-weight: bold; color: #ffd97a; }
-  #garbageTomorrow { font-size: 28px; margin-top: 6px; }
-  #plan { font-size: 30px; line-height: 1.5; white-space: pre-wrap; }
-  #nowWeather { font-size: 32px; margin-top: 4px; }
+  #wrap { height: 100%; padding: 14px 20px 10px; display: flex; flex-direction: column; }
+  /* 番組タイトルバー */
+  #topbar { display: flex; align-items: center; flex: none; }
+  #logo { background: linear-gradient(90deg, #ff8a00, #ffb300); color: #fff;
+    font-size: 40px; font-weight: bold; padding: 6px 26px 8px; border-radius: 10px;
+    text-shadow: 2px 2px 0 rgba(0,0,0,.25); letter-spacing: 2px; }
+  #date { font-size: 30px; margin-left: 22px; text-shadow: 1px 1px 0 rgba(0,0,0,.4); }
+  #live { margin-left: auto; background: #e60023; font-weight: bold; font-size: 22px;
+    padding: 4px 16px; border-radius: 6px; letter-spacing: 2px; }
+  #clock { font-size: 62px; font-weight: bold; margin-left: 20px; line-height: 1;
+    text-shadow: 2px 2px 0 rgba(0,0,0,.35); }
+  #clock small { font-size: 30px; color: #bfe0ff; }
+  /* メイン: 左=雨雲マップ 右=キャスター */
+  #main { flex: 1; display: flex; min-height: 0; margin-top: 14px; }
+  #stage { flex: 1; display: flex; flex-direction: column; min-width: 0; }
   #radarBox { position: relative; flex: 1; min-height: 0; background: #dfe8f2;
-    border-radius: 14px; overflow: hidden; border: 1px solid #2a3f66; }
+    border-radius: 16px; overflow: hidden; border: 4px solid #fff;
+    box-shadow: 0 6px 24px rgba(0,0,0,.45); }
   #radarBox img.tile { position: absolute; width: 256px; height: 256px; }
-  #radarLabel { position: absolute; left: 12px; top: 10px; z-index: 5;
-    background: rgba(11,18,32,.82); color: #fff; font-size: 26px;
-    padding: 6px 14px; border-radius: 8px; }
+  #radarLabel { position: absolute; left: 14px; top: 12px; z-index: 5;
+    background: rgba(6,32,80,.88); color: #fff; font-size: 30px; font-weight: bold;
+    padding: 8px 18px; border-radius: 10px; border-left: 8px solid #ffb300; }
   #radarAttr { position: absolute; right: 10px; bottom: 8px; z-index: 5;
-    background: rgba(255,255,255,.75); color: #333; font-size: 14px;
+    background: rgba(255,255,255,.8); color: #333; font-size: 14px;
     padding: 2px 8px; border-radius: 6px; }
   #marker { position: absolute; z-index: 4; width: 18px; height: 18px;
     border: 4px solid #ff3355; border-radius: 50%; background: rgba(255,255,255,.35); }
-  #weekLabel { font-size: 24px; color: #9fc3ff; margin-top: 16px; }
-  #week { display: flex; margin-top: 8px; flex: none; }
-  .day { flex: 1; background: #16233c; border: 1px solid #2a3f66; border-radius: 12px;
-    padding: 10px 6px; margin-right: 10px; text-align: center; }
+  #presenterSide { display: contents; }
+  #presenter { width: 27%; margin-left: 18px; display: flex; flex-direction: column; }
+  #presenterImg { flex: 1; min-height: 0; width: 100%; object-fit: cover; object-position: top;
+    border-radius: 16px; border: 4px solid #fff; box-shadow: 0 6px 24px rgba(0,0,0,.45);
+    background: #0a2a6b; }
+  #nameplate { flex: none; margin-top: -34px; position: relative; z-index: 2;
+    background: linear-gradient(90deg, #0a7a4d, #12a86b); border-radius: 10px;
+    font-size: 28px; font-weight: bold; text-align: center; padding: 8px 6px;
+    box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+  #nameplate small { font-size: 18px; font-weight: normal; color: #d8ffe9; }
+  #comment { flex: none; margin-top: 12px; background: #fff; color: #123;
+    border-radius: 16px; padding: 14px 18px; font-size: 27px; line-height: 1.45;
+    min-height: 118px; position: relative; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+  /* 情報バー */
+  #infoRow { display: flex; flex: none; margin-top: 14px; }
+  .card { background: rgba(255,255,255,.96); color: #123; border-radius: 14px;
+    padding: 10px 20px; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+  .card h2 { font-size: 20px; color: #0d3f8f; font-weight: bold; }
+  #nowCard { flex: 1.2; margin-right: 14px; }
+  #nowWeather { font-size: 40px; font-weight: bold; }
+  #garbageCard { flex: 1.6; margin-right: 14px; }
+  #garbageToday { font-size: 36px; font-weight: bold; color: #d35400; display: inline; }
+  #garbageTomorrow { font-size: 24px; margin-left: 16px; display: inline; color: #445; }
+  #planCard { flex: 1; }
+  #plan { font-size: 24px; line-height: 1.4; white-space: pre-wrap; }
+  /* 週間天気 */
+  #weekLabel { font-size: 24px; font-weight: bold; margin-top: 14px; flex: none;
+    text-shadow: 1px 1px 0 rgba(0,0,0,.4); }
+  #week { display: flex; margin-top: 6px; flex: none; }
+  .day { flex: 1; background: rgba(255,255,255,.96); color: #123; border-radius: 12px;
+    padding: 8px 6px; margin-right: 10px; text-align: center;
+    box-shadow: 0 3px 10px rgba(0,0,0,.3); }
   .day:last-child { margin-right: 0; }
-  .day .dow { font-size: 24px; color: #9fc3ff; }
-  .day .wx { font-size: 30px; font-weight: bold; margin: 4px 0; }
-  .day .temp { font-size: 24px; }
-  .day .rain { font-size: 22px; color: #7fd0ff; }
-  .sat { color: #7fd0ff !important; } .sun { color: #ff9a9a !important; }
-  #status { font-size: 16px; color: #6f87ad; margin-top: 10px; }
-  /* 狭い画面でもはみ出さないよう画面幅基準で縮める */
+  .day .dow { font-size: 23px; font-weight: bold; color: #0d3f8f; }
+  .day .wx { font-size: 29px; font-weight: bold; margin: 3px 0; }
+  .day .temp { font-size: 24px; font-weight: bold; }
+  .day .rain { font-size: 21px; color: #1273c9; }
+  .sat { color: #1273c9 !important; } .sun { color: #e60023 !important; }
+  /* ニューステロップ */
+  #ticker { flex: none; margin-top: 12px; background: #061e50; border-radius: 8px;
+    overflow: hidden; white-space: nowrap; padding: 8px 0; }
+  #tickerText { display: inline-block; font-size: 26px; padding-left: 100%;
+    animation: tickerMove 40s linear infinite; }
+  @keyframes tickerMove { from { transform: translateX(0); } to { transform: translateX(-100%); } }
+  #status { font-size: 15px; color: #bfe0ff; margin-top: 6px; flex: none; }
   @media (max-width: 1100px) {
-    #date { font-size: 20px; }
-    #clock { font-size: 64px; } #clock small { font-size: 24px; }
-    #nowWeather { font-size: 20px; }
-    .card h2 { font-size: 16px; }
-    #garbageToday { font-size: 26px; }
-    #garbageTomorrow { font-size: 17px; }
-    #plan { font-size: 18px; }
-    #radarLabel { font-size: 16px; }
-    .day .dow { font-size: 14px; } .day .wx { font-size: 20px; }
+    #logo { font-size: 26px; } #date { font-size: 19px; margin-left: 12px; }
+    #clock { font-size: 38px; } #clock small { font-size: 19px; } #live { font-size: 15px; }
+    #radarLabel { font-size: 19px; }
+    #nameplate { font-size: 19px; margin-top: -26px; } #nameplate small { font-size: 13px; }
+    #comment { font-size: 18px; min-height: 84px; }
+    #nowWeather { font-size: 26px; } #garbageToday { font-size: 24px; }
+    #garbageTomorrow { font-size: 16px; } #plan { font-size: 16px; }
+    .card h2 { font-size: 14px; }
+    #weekLabel { font-size: 17px; }
+    .day .dow { font-size: 14px; } .day .wx { font-size: 19px; }
     .day .temp { font-size: 15px; } .day .rain { font-size: 13px; }
+    #tickerText { font-size: 18px; }
   }
   /* スマホ縦持ち: 1列に積んでスクロール */
   @media (max-width: 760px) {
     html, body { overflow: auto; height: auto; }
-    #wrap { height: auto; min-height: 100%; padding: 14px; }
+    #wrap { height: auto; min-height: 100%; padding: 12px; }
+    #logo { font-size: 22px; padding: 5px 14px; }
+    #date { font-size: 15px; margin-left: 10px; }
+    #live { display: none; }
+    #clock { font-size: 34px; margin-left: 10px; } #clock small { font-size: 17px; }
     #main { flex-direction: column; flex: none; }
-    #left { width: 100%; padding-right: 0; }
-    #right { width: 100%; margin-top: 16px; }
-    #date { font-size: 18px; }
-    #clock { font-size: 64px; } #clock small { font-size: 24px; }
-    #nowWeather { font-size: 20px; }
-    .card { margin-top: 12px; }
-    #garbageToday { font-size: 28px; }
-    #garbageTomorrow { font-size: 16px; }
-    #plan { font-size: 16px; }
-    #radarBox { height: 340px; flex: none; }
-    #radarLabel { font-size: 15px; }
+    #radarBox { height: 330px; flex: none; }
+    #radarLabel { font-size: 16px; }
     #radarAttr { font-size: 10px; }
-    #weekLabel { font-size: 18px; }
+    #presenter { width: 100%; margin: 14px 0 0; flex-direction: row; align-items: stretch; }
+    #presenterImg { width: 42%; height: 260px; flex: none; }
+    #presenterSide { flex: 1; margin-left: 12px; display: flex; flex-direction: column; }
+    #nameplate { margin-top: 0; font-size: 18px; }
+    #comment { font-size: 17px; min-height: 0; flex: 1; }
+    #infoRow { flex-direction: column; }
+    .card { margin: 0 0 10px !important; }
+    #nowWeather { font-size: 26px; }
+    #garbageToday { font-size: 26px; }
+    #garbageTomorrow { font-size: 16px; display: block; margin-left: 0; }
+    #plan { font-size: 16px; }
     #week { flex-wrap: wrap; }
     .day { flex: 1 1 28%; margin: 0 6px 8px 0; }
-    .day .dow { font-size: 14px; } .day .wx { font-size: 20px; }
+    .day .dow { font-size: 14px; } .day .wx { font-size: 19px; }
     .day .temp { font-size: 15px; white-space: nowrap; }
     .day .rain { font-size: 13px; white-space: nowrap; }
+    #tickerText { font-size: 17px; }
   }
 </style>
 </head>
 <body>
 <div id="wrap">
+  <div id="topbar">
+    <div id="logo">ヤニねこのお天気</div>
+    <div id="date">----</div>
+    <div id="live">LIVE</div>
+    <div id="clock">--:--</div>
+  </div>
   <div id="main">
-    <div id="left">
-      <div id="date">----</div>
-      <div id="clock">--:--</div>
-      <div id="nowWeather">天気を取得中…</div>
-      <div class="card">
-        <h2>ゴミ出し</h2>
-        <div id="garbageToday">未設定</div>
-        <div id="garbageTomorrow"></div>
-      </div>
-      <div class="card" style="flex:1">
-        <h2>予定</h2>
-        <div id="plan">予定の出し方は相談中です</div>
-      </div>
-    </div>
-    <div id="right">
+    <div id="stage">
       <div id="radarBox">
         <div id="radarLabel">雨雲レーダー</div>
         <div id="marker"></div>
         <div id="radarAttr">地図 © OpenStreetMap contributors / 雨雲 出典: 気象庁</div>
       </div>
     </div>
+    <div id="presenter">
+      <img id="presenterImg" src="yanineko.jpg" alt="お天気キャスター ヤニねこ">
+      <div id="presenterSide">
+        <div id="nameplate">ヤニねこ <small>お天気キャスター</small></div>
+        <div id="comment">お天気をお伝えしますにゃあ。</div>
+      </div>
+    </div>
   </div>
-  <div id="weekLabel">1週間天気</div>
+  <div id="infoRow">
+    <div class="card" id="nowCard">
+      <h2>大阪・八尾付近　今の天気</h2>
+      <div id="nowWeather">天気を取得中…</div>
+    </div>
+    <div class="card" id="garbageCard">
+      <h2>ゴミ出し</h2>
+      <div><span id="garbageToday">未設定</span><span id="garbageTomorrow"></span></div>
+    </div>
+    <div class="card" id="planCard">
+      <h2>予定</h2>
+      <div id="plan">予定の出し方は相談中です</div>
+    </div>
+  </div>
+  <div id="weekLabel">週間天気予報</div>
   <div id="week"><div class="day"><div class="dow">取得中…</div></div></div>
+  <div id="ticker"><span id="tickerText">ヤニねこのお天気をお送りしていますにゃあ。</span></div>
   <div id="status"></div>
 </div>
 <script>
@@ -318,6 +376,12 @@ function loadWeather() {
           d.daily.precipitation_probability_max[i] + '%') + '</div></div>';
     }
     document.getElementById('week').innerHTML = html;
+    window._todayWx = wxDaily(dayCodesOf(d, 0)) || wxText(d.daily.weather_code[0]);
+    window._todayPop = d.daily.precipitation_probability_max[0];
+    window._todayMax = Math.round(d.daily.temperature_2m_max[0]);
+    window._todayMin = Math.round(d.daily.temperature_2m_min[0]);
+    window._nowTemp = Math.round(d.current.temperature_2m);
+    updateTicker(); rotateComment(true);
     document.getElementById('status').innerHTML =
       '天気: Open-Meteo / 更新 ' + pad(new Date().getHours()) + ':' + pad(new Date().getMinutes());
   }, function () {
@@ -474,6 +538,57 @@ window.onresize = function () {
   resizeTimer = setTimeout(loadRadar, 600); // 回転・リサイズで地図を敷き直す
 };
 setTimeout(function () { location.reload(); }, 6 * 3600 * 1000); // 長時間表示のメモリ対策
+
+function dayCodesOf(d, idx) {
+  var codes = [];
+  if (d.hourly && d.hourly.time) {
+    for (var h = 0; h < d.hourly.time.length; h++) {
+      var ht = d.hourly.time[h];
+      if (ht.substr(0, 10) === d.daily.time[idx]) {
+        var hour = +ht.substr(11, 2);
+        if (hour >= 6 && hour <= 18) codes.push(d.hourly.weather_code[h]);
+      }
+    }
+  }
+  return codes;
+}
+function updateTicker() {
+  var g = document.getElementById('garbageToday').textContent;
+  var gt = document.getElementById('garbageTomorrow').textContent;
+  var t = '大阪・八尾付近　今日は' + (window._todayWx || '') +
+    '　最高' + window._todayMax + '℃　最低' + window._todayMin + '℃' +
+    (window._todayPop != null ? '　降水確率' + window._todayPop + '％' : '') +
+    '　／　ゴミ出し　今日: ' + g + (gt ? '　' + gt : '') +
+    '　／　雨雲レーダーは30分前から1時間先まで、2秒ごとに切り替わりますにゃあ。';
+  document.getElementById('tickerText').textContent = t;
+}
+var commentIdx = 0;
+function commentLines() {
+  var h = new Date().getHours();
+  var greet = h < 5 ? '夜更かしですね、ご主人様。' :
+    h < 10 ? 'おはようございます、ご主人様。' :
+    h < 17 ? 'こんにちは、ご主人様。' : 'こんばんは、ご主人様。';
+  var lines = [greet + '今日の八尾は' + (window._todayWx || '確認中') +
+    '、最高' + window._todayMax + '℃・最低' + window._todayMin + '℃の予想ですにゃあ。'];
+  var pop = window._todayPop;
+  if (pop != null && pop >= 50) lines.push('降水確率は' + pop + '％ですにゃあ。お出かけには傘を忘れずに、足元にも気をつけてくださいにゃあ。');
+  else if (pop != null && pop >= 30) lines.push('降水確率は' + pop + '％ですにゃあ。折りたたみ傘があると安心ですにゃあ。');
+  else if (window._todayMax >= 30) lines.push('暑くなりますにゃあ。水分補給と熱中症対策を忘れずににゃあ。');
+  else if (window._todayMin <= 3) lines.push('冷え込みますにゃあ。暖かくして出かけてくださいにゃあ。');
+  else lines.push('雨の心配は少なそうですにゃあ。洗濯物も干せそうですにゃあ。');
+  var g = document.getElementById('garbageToday').textContent;
+  var gt = document.getElementById('garbageTomorrow').textContent;
+  lines.push('ゴミ出しは、今日は' + g + 'ですにゃあ。' + (gt ? gt + 'にゃあ。' : ''));
+  return lines;
+}
+function rotateComment(reset) {
+  if (window._todayWx == null) return;
+  var lines = commentLines();
+  if (reset) commentIdx = 0;
+  document.getElementById('comment').textContent = lines[commentIdx % lines.length];
+  commentIdx++;
+}
+setInterval(function () { rotateComment(false); }, 15000);
 </script>
 </body>
 </html>
