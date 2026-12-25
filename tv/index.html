@@ -128,8 +128,8 @@
 
   /* ウェザーニュース風: 人物が右側に立って画面に重なる */
   #wrap { position: relative; }
-  #main { margin-right: 23%; }
-  #infoRow, #weekLabel, #week { width: 76%; }
+  #main { margin-right: 0; }
+  #infoRow, #weekLabel, #week { width: 100%; }
   #presenter { position: absolute; right: 2px; bottom: 84px; width: 24%;
     height: calc(100% - 168px); margin: 0; z-index: 6; pointer-events: none; }
   #presenterImg { border: none; box-shadow: none; background: transparent;
@@ -165,13 +165,6 @@
         <div id="radarLabel">雨雲レーダー</div>
         <div id="marker"></div>
         <div id="radarAttr">地図 © OpenStreetMap contributors / 雨雲 出典: 気象庁</div>
-      </div>
-    </div>
-    <div id="presenter">
-      <img id="presenterImg" src="yanineko.png" alt="お天気キャスター ヤニねこ">
-      <div id="presenterSide">
-        <div id="nameplate">ヤニねこ <small>お天気キャスター</small></div>
-        <div id="comment">お天気をお伝えしますにゃあ。</div>
       </div>
     </div>
   </div>
@@ -609,7 +602,7 @@ function rotateComment(reset) {
   if (window._todayWx == null) return;
   var lines = commentLines();
   if (reset) commentIdx = 0;
-  document.getElementById('comment').textContent = lines[commentIdx % lines.length];
+  var el = document.getElementById('comment'); if (el) el.textContent = lines[commentIdx % lines.length];
   commentIdx++;
 }
 setInterval(function () { rotateComment(false); }, 15000);
