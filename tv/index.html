@@ -38,7 +38,7 @@
     border: 4px solid #ff3355; border-radius: 50%; background: rgba(255,255,255,.35); }
   #presenterSide { display: contents; }
   #presenter { width: 27%; margin-left: 18px; display: flex; flex-direction: column; }
-  #presenterImg { flex: 1; min-height: 0; width: 100%; object-fit: cover; object-position: top;
+  #presenterImg { flex: 1; min-height: 0; width: 100%; object-fit: contain; object-position: top;
     border-radius: 16px; border: 4px solid #fff; box-shadow: 0 6px 24px rgba(0,0,0,.45);
     background: #0a2a6b; }
   #nameplate { flex: none; margin-top: -34px; position: relative; z-index: 2;
@@ -553,7 +553,7 @@ function dayCodesOf(d, idx) {
   return codes;
 }
 function updateTicker() {
-  var g = document.getElementById('garbageToday').textContent;
+  var g = document.getElementById('garbageToday').textContent.replace(/^今日: /, '');
   var gt = document.getElementById('garbageTomorrow').textContent;
   var t = '大阪・八尾付近　今日は' + (window._todayWx || '') +
     '　最高' + window._todayMax + '℃　最低' + window._todayMin + '℃' +
@@ -576,7 +576,7 @@ function commentLines() {
   else if (window._todayMax >= 30) lines.push('暑くなりますにゃあ。水分補給と熱中症対策を忘れずににゃあ。');
   else if (window._todayMin <= 3) lines.push('冷え込みますにゃあ。暖かくして出かけてくださいにゃあ。');
   else lines.push('雨の心配は少なそうですにゃあ。洗濯物も干せそうですにゃあ。');
-  var g = document.getElementById('garbageToday').textContent;
+  var g = document.getElementById('garbageToday').textContent.replace(/^今日: /, '');
   var gt = document.getElementById('garbageTomorrow').textContent;
   lines.push('ゴミ出しは、今日は' + g + 'ですにゃあ。' + (gt ? gt + 'にゃあ。' : ''));
   return lines;
