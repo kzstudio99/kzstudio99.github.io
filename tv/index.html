@@ -10,6 +10,8 @@
     background: linear-gradient(160deg, #0a2a6b 0%, #0d3f8f 55%, #1273c9 100%);
     font-family: "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif; overflow: hidden; }
   #wrap { height: 100%; padding: 14px 20px 10px; display: flex; flex-direction: column; }
+  /* テレビ表示: 1920x1080で設計し、画面に合わせて全体を縮小する (TV Broの密度対策) */
+  body.tv #wrap { width: 1920px; height: 1080px; transform-origin: 0 0; }
   /* 番組タイトルバー */
   #topbar { display: flex; align-items: center; flex: none; }
   #logo { background: linear-gradient(90deg, #ff8a00, #ffb300); color: #fff;
@@ -274,8 +276,10 @@ function tickClock() {
   if (planText) document.getElementById('plan').innerHTML = planText.replace(/</g, '&lt;');
   // 焼き付き防止に1分ごとに数pxずらす
   var s = Math.floor(now.getTime() / 60000) % 4;
-  document.getElementById('wrap').style.marginLeft = (s % 2) * 3 + 'px';
-  document.getElementById('wrap').style.marginTop = Math.floor(s / 2) * 3 + 'px';
+  if (document.body.className !== 'tv') {
+    document.getElementById('wrap').style.marginLeft = (s % 2) * 3 + 'px';
+    document.getElementById('wrap').style.marginTop = Math.floor(s / 2) * 3 + 'px';
+  }
 }
 
 function wxText(code) {
@@ -543,11 +547,26 @@ function loadRadar() {
   });
 }
 
+function fitScreen() {
+  var wrap = document.getElementById('wrap');
+  if (window.innerWidth > 760 && window.innerWidth > window.innerHeight) {
+    document.body.className = 'tv';
+    var s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    wrap.style.transform = 'scale(' + s + ')';
+    wrap.style.marginLeft = Math.max(0, (window.innerWidth - 1920 * s) / 2) + 'px';
+    wrap.style.marginTop = Math.max(0, (window.innerHeight - 1080 * s) / 2) + 'px';
+  } else {
+    document.body.className = '';
+    wrap.style.transform = ''; wrap.style.marginLeft = ''; wrap.style.marginTop = '';
+  }
+}
+fitScreen();
 tickClock(); setInterval(tickClock, 1000);
 loadWeather(); setInterval(loadWeather, 30 * 60 * 1000);
 loadRadar(); setInterval(loadRadar, 2 * 60 * 1000); // 最新データをこまめに取り直す
 var resizeTimer = null, lastW = window.innerWidth;
 window.onresize = function () {
+  fitScreen();
   if (Math.abs(window.innerWidth - lastW) < 40) return;
   lastW = window.innerWidth;
   if (resizeTimer) clearTimeout(resizeTimer);
