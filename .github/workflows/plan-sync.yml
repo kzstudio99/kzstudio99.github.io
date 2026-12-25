@@ -1,0 +1,55 @@
+name: plan-sync
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch family calendar and build tv/plan.json
+        run: |
+          python3 - <<'PY'
+          import urllib.request, re, json, datetime
+          cal = '45a6f6c5f0450499ccc1cd60263535b2dd209328a0e73de715e7b45ef3f72f3b@group.calendar.google.com'
+          url = 'https://calendar.google.com/calendar/ical/' + urllib.parse.quote(cal, safe='') + '/public/basic.ics'
+          text = urllib.request.urlopen(url, timeout=30).read().decode('utf-8', 'replace')
+          text = re.sub(r'\r?\n[ \t]', '', text)
+          now = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9)))
+          horizon = now + datetime.timedelta(days=14)
+          items = []
+          for block in text.split('BEGIN:VEVENT')[1:]:
+              sm = re.search(r'^SUMMARY[^:\r\n]*:(.*)$', block, re.M)
+              dm = re.search(r'^DTSTART[^:\r\n]*:(.*)$', block, re.M)
+              if not sm or not dm:
+                  continue
+              v = dm.group(1).strip()
+              m = re.match(r'(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?', v)
+              if not m:
+                  continue
+              y, mo, d, hh, mm, ss, z = m.groups()
+              if z:
+                  dt = datetime.datetime(int(y), int(mo), int(d), int(hh), int(mm), int(ss),
+                                         tzinfo=datetime.timezone.utc).astimezone(now.tzinfo)
+              else:
+                  dt = datetime.datetime(int(y), int(mo), int(d), int(hh or 0), int(mm or 0), int(ss or 0),
+                                         tzinfo=now.tzinfo)
+              if dt < now.replace(hour=0, minute=0, second=0, microsecond=0) or dt > horizon:
+                  continue
+              title = sm.group(1).replace('\\,', ',').replace('\\n', ' ').strip()
+              items.append({'dt': dt.isoformat(), 'title': title})
+          items.sort(key=lambda x: x['dt'])
+          with open('tv/plan.json', 'w', encoding='utf-8') as f:
+              json.dump(items[:10], f, ensure_ascii=False)
+          print('events:', len(items))
+          PY
+      - name: Commit if changed
+        run: |
+          git config user.name 'plan-sync'
+          git config user.email 'plan-sync@users.noreply.github.com'
+          git add tv/plan.json
+          git diff --cached --quiet || git commit -m 'Sync family calendar plan.json'
+          git push
