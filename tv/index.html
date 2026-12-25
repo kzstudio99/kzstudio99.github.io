@@ -328,7 +328,7 @@ function loadWeather() {
 }
 
 // --- 雨雲レーダー (気象庁タイルを地図タイルに重ねる) ---
-var ZOOM = 9;
+var ZOOM = 10; // 気象庁の降水タイルは偶数ズーム(z4,6,8,10)のみ存在する
 function tileXY(lat, lon, z) {
   var n = Math.pow(2, z);
   var x = (lon + 180) / 360 * n;
