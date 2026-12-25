@@ -340,11 +340,25 @@ function fmtUTC(d) {
   return '' + d.getUTCFullYear() + pad(d.getUTCMonth() + 1) + pad(d.getUTCDate()) +
     pad(d.getUTCHours()) + pad(d.getUTCMinutes()) + '00';
 }
-var radarFrames = [], radarIdx = 0, radarTimer = null;
+var radarFrames = [], radarIdx = 0, radarTimer = null, lastRadarKey = '';
 
 function buildRadar(frames) {
   // frames: [{base:'YYYYMMDDHHMMSS', valid:'...', label:'HH:MM 実況'}]
-  var box = document.getElementById('radarBox');
+  // 必ず時刻順に並べ、同じ時刻は1つにまとめる
+  frames.sort(function (a, b) { return a.valid < b.valid ? -1 : (a.valid > b.valid ? 1 : 0); });
+  var dedup = [];
+  for (var di = 0; di < frames.length; di++) {
+    if (!dedup.length || dedup[dedup.length - 1].valid !== frames[di].valid) dedup.push(frames[di]);
+  }
+  frames = dedup;
+  // データが前回と同じなら作り直さない (アニメーションを途切れさせない)
+  var key = frames.map(function (f) { return f.base + '/' + f.valid; }).join(',');
+  var box0 = document.getElementById('radarBox');
+  if (key === lastRadarKey && radarFrames.length &&
+      box0.clientWidth === buildRadar._w && box0.clientHeight === buildRadar._h) return;
+  lastRadarKey = key;
+  buildRadar._w = box0.clientWidth; buildRadar._h = box0.clientHeight;
+  var box = box0;
   var keep = { radarLabel: 1, marker: 1, radarAttr: 1 };
   for (var ci = box.childNodes.length - 1; ci >= 0; ci--) {
     var node = box.childNodes[ci];
@@ -399,7 +413,7 @@ function buildRadar(frames) {
   radarIdx = 0;
   if (radarTimer) clearInterval(radarTimer);
   showFrame();
-  radarTimer = setInterval(showFrame, 900);
+  radarTimer = setInterval(showFrame, 2000);
 }
 function showFrame() {
   if (!radarFrames.length) return;
@@ -417,7 +431,7 @@ function jstLabel(validUTC) {
 }
 function loadRadar() {
   // まず気象庁の時刻一覧を試し、ダメなら時計から計算する
-  getJSON('https://www.jma.go.jp/bosai/jmatile/data/nowc/targetTimes_N1.json', function (list) {
+  getJSON('https://www.jma.go.jp/bosai/jmatile/data/nowc/targetTimes_N1.json?_=' + new Date().getTime(), function (list) {
     var frames = [];
     var picks = [6, 4, 2, 0]; // 30分前〜最新 (5分刻み)
     for (var i = 0; i < picks.length; i++) {
@@ -426,8 +440,8 @@ function loadRadar() {
         label: jstLabel(e.validtime) + (picks[i] === 0 ? ' 実況' : '') });
     }
     var latest = list[0];
-    getJSON('https://www.jma.go.jp/bosai/jmatile/data/nowc/targetTimes_N2.json', function (fc) {
-      var fp = [3, 7, 11]; // +20/+40/+60分ごろ
+    getJSON('https://www.jma.go.jp/bosai/jmatile/data/nowc/targetTimes_N2.json?_=' + new Date().getTime(), function (fc) {
+      var fp = [8, 4, 0]; // N2は新しい順: +20/+40/+60分
       for (var j = 0; j < fp.length; j++) {
         var e2 = fc[fp[j]];
         if (e2) frames.push({ base: e2.basetime, valid: e2.validtime,
@@ -451,7 +465,7 @@ function loadRadar() {
 
 tickClock(); setInterval(tickClock, 1000);
 loadWeather(); setInterval(loadWeather, 30 * 60 * 1000);
-loadRadar(); setInterval(loadRadar, 5 * 60 * 1000);
+loadRadar(); setInterval(loadRadar, 2 * 60 * 1000); // 最新データをこまめに取り直す
 var resizeTimer = null, lastW = window.innerWidth;
 window.onresize = function () {
   if (Math.abs(window.innerWidth - lastW) < 40) return;
