@@ -110,6 +110,7 @@
   <div id="status">天気: Open-Meteo / 予定: 家族表示用カレンダー</div>
 </main>
 
+<audio id="voicePlayer" preload="auto" style="display:none"></audio>
 <script>
 (function () {
   'use strict';
@@ -124,7 +125,7 @@
   var RELAY_URL = 'https://yanineko-panel.xray2nd.workers.dev/';
   var RELAY_TOKEN = 'bb2f18f84428b9032451ddc1f340a36e';
   var chatHistory = [];
-  var audioPlayer = null;
+  var audioPlayer = null, audioPrimed = false;
   var finalText = '', interimText = '', heardText = '';
 
   function $(id) { return document.getElementById(id); }
@@ -461,7 +462,7 @@
       var bytes = new Uint8Array(binary.length);
       for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
       var url = URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' }));
-      if (!audioPlayer) audioPlayer = new Audio();
+      if (!audioPlayer) audioPlayer = $('voicePlayer');
       audioPlayer.src = url;
       speaking = true;
       $('talkSub').textContent = '話しています。止めるにはもう一度タップにゃあ';
@@ -491,7 +492,7 @@
         chatHistory.push({ role: 'user', text: question });
         chatHistory.push({ role: 'model', text: data.answer });
         if (chatHistory.length > 12) chatHistory = chatHistory.slice(-12);
-        if (data.audioWavBase64) playAudioBase64(data.audioWavBase64, data.answer);
+        if (data.audioWavBase64) setTimeout(function () { playAudioBase64(data.audioWavBase64, data.answer); }, 400);
         else speak(data.answer);
       })
       .catch(function () {
@@ -517,6 +518,13 @@
 
   $('talkBtn').addEventListener('click', function () {
     wakeUntil = Date.now() + 60000;
+    if (!audioPrimed) {
+      audioPrimed = true;
+      audioPlayer = $('voicePlayer');
+      audioPlayer.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+      var primePromise = audioPlayer.play();
+      if (primePromise && primePromise.then) primePromise.then(function () { audioPlayer.pause(); }).catch(function () {});
+    }
     if (!SpeechRecognition) {
       $('talkSub').textContent = 'このブラウザでは音声認識が使えませんにゃあ';
       return;
