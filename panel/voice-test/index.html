@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ヤニねこ音声テスト v2</title>
+<title>ヤニねこ音声テスト v3</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body {
@@ -55,7 +55,7 @@
 <body>
 <main>
   <div class="cat" aria-hidden="true">🐱</div>
-  <h1>ヤニねこ音声テスト v2</h1>
+  <h1>ヤニねこ音声テスト v3</h1>
   <p class="sub">iPhone 7のSafariで、読み上げ・音声認識・録音が使えるか確かめるページですにゃあ。</p>
 
   <section class="card">
@@ -92,7 +92,9 @@
     <button id="recordBtn" class="secondary" type="button">録音を始める</button>
     <button id="stopRecordBtn" class="danger" type="button" disabled>録音を止める</button>
     <div id="recordStatus" class="status">まだ録音していません。</div>
+    <button id="speakerPlayBtn" type="button" disabled>スピーカー再生を試す</button>
     <audio id="playback" controls></audio>
+    <p class="small">上のボタンはWeb Audio経由、下の再生バーは通常再生です。どちらがスピーカーから出るか比べてください。</p>
   </section>
 
   <section class="card">
@@ -118,6 +120,8 @@
   var recorder = null;
   var recordChunks = [];
   var recordStartedAt = 0;
+  var recordedBlob = null;
+  var audioContext = null;
 
   function $(id) { return document.getElementById(id); }
   function nowTime() {
@@ -327,8 +331,12 @@
     }
     $('recordBtn').disabled = true;
     $('recordStatus').textContent = 'マイクの許可を待っています…';
-    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+    navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+    }).then(function (stream) {
       mediaStream = stream;
+      var track = stream.getAudioTracks()[0];
+      if (track && track.getSettings) log('マイク設定 ' + JSON.stringify(track.getSettings()));
       recordChunks = [];
       var mimeType = '';
       var candidates = ['audio/mp4', 'audio/aac', 'audio/webm;codecs=opus', 'audio/webm'];
@@ -349,13 +357,15 @@
       recorder.onstop = function () {
         var type = recorder.mimeType || mimeType || 'audio/mp4';
         var blob = new Blob(recordChunks, { type: type });
+        recordedBlob = blob;
+        stopStream();
         var seconds = ((Date.now() - recordStartedAt) / 1000).toFixed(1);
         $('playback').src = URL.createObjectURL(blob);
         $('recordStatus').textContent = '録音完了：' + seconds + '秒、' + Math.round(blob.size / 1024) + 'KB、' + type + '。下の再生ボタンで確認してください。';
         $('recordBtn').disabled = false;
         $('stopRecordBtn').disabled = true;
+        $('speakerPlayBtn').disabled = false;
         log('録音完了 ' + seconds + '秒 ' + blob.size + 'bytes ' + type);
-        stopStream();
       };
       recordStartedAt = Date.now();
       recorder.start();
@@ -372,6 +382,40 @@
 
   $('stopRecordBtn').addEventListener('click', function () {
     if (recorder && recorder.state !== 'inactive') recorder.stop();
+  });
+
+  $('speakerPlayBtn').addEventListener('click', function () {
+    if (!recordedBlob) return;
+    stopStream();
+    var AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) {
+      $('recordStatus').textContent = 'Web Audioが使えません。';
+      return;
+    }
+    if (!audioContext) audioContext = new AudioContextClass();
+    if (navigator.audioSession) {
+      try { navigator.audioSession.type = 'playback'; } catch (error) { log('audioSession設定失敗 ' + error.message); }
+    }
+    audioContext.resume().then(function () {
+      log('Web Audio状態 ' + audioContext.state + ' sampleRate=' + audioContext.sampleRate);
+      return recordedBlob.arrayBuffer();
+    }).then(function (buffer) {
+      return audioContext.decodeAudioData(buffer);
+    }).then(function (decoded) {
+      var source = audioContext.createBufferSource();
+      source.buffer = decoded;
+      source.connect(audioContext.destination);
+      source.onended = function () {
+        $('recordStatus').textContent = 'スピーカー再生テスト完了。受話口ではなくスピーカーから聞こえましたか？';
+        log('Web Audio再生完了');
+      };
+      source.start(0);
+      $('recordStatus').textContent = 'Web Audioで再生中です。スピーカーから聞こえるか確認してください。';
+      log('Web Audio再生開始 duration=' + decoded.duration.toFixed(1));
+    }).catch(function (error) {
+      $('recordStatus').textContent = 'スピーカー再生エラー：' + error.message;
+      log('Web Audio再生失敗 ' + error.message);
+    });
   });
 
   $('copyBtn').addEventListener('click', function () {
