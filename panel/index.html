@@ -56,10 +56,6 @@
   }
   #talkTitle { font-size: 18px; font-weight: 800; }
   #talkSub { font-size: 12px; opacity: .9; margin-top: 2px; line-height: 1.35; }
-  #conversation {
-    min-height: 42px; background: #eef7f2; border-radius: 11px; padding: 8px 10px;
-    margin-top: 7px; font-size: 14px; line-height: 1.45; white-space: pre-wrap; word-break: break-word;
-  }
   .row { display: flex; margin-top: 7px; }
   #textInput {
     flex: 1; min-width: 0; font-size: 15px; padding: 8px; border: 1px solid #b9dcc8;
@@ -76,16 +72,7 @@
   body.night .top { background: #0d241b; }
   body.night .card, body.night .talkCard { background: #10251e; border-color: #24483a; box-shadow: none; }
   body.night h2, body.night #status { color: #8fb3a2; }
-  body.night .dayInner, body.night #conversation { background: #163128; }
-  body.night #textInput { background: #0d241b; color: #fff; border-color: #2c5747; }
-  @media (max-width: 380px) {
-    body { padding: 7px; }
-    #clock { font-size: 38px; }
-    #date { font-size: 14px; }
-    #nowWeather { font-size: 20px; }
-    #garbageToday { font-size: 18px; }
-    #talkTitle { font-size: 17px; }
-  }
+  body.night .dayInner, body.night
 </style>
 </head>
 <body>
@@ -129,7 +116,6 @@
         <span id="talkSub" style="display:block">タップして、天気・ゴミ・予定を聞いてにゃあ</span>
       </span>
     </button>
-    <div id="conversation">ご主人様、今日もよろしくにゃあ。天気、ゴミ出し、予定を聞けますにゃあ。</div>
     <div class="row">
       <input id="textInput" type="text" placeholder="文字でも聞けます">
       <button id="askBtn" class="smallBtn" type="button">聞く</button>
@@ -408,7 +394,7 @@
     }
     utterance.onstart = function () { $('talkSub').textContent = '話していますにゃあ'; };
     utterance.onend = function () { $('talkSub').textContent = 'タップして、天気・ゴミ・予定を聞いてにゃあ'; };
-    utterance.onerror = function () { $('talkSub').textContent = '声が出ませんでした。文字で表示していますにゃあ'; };
+    utterance.onerror = function () { $('talkSub').textContent = '声が出ませんでした。もう一度試してにゃあ'; };
     window.speechSynthesis.speak(utterance);
     window.setTimeout(function () {
       if (window.speechSynthesis.paused) window.speechSynthesis.resume();
@@ -467,7 +453,6 @@
     question = String(question || '').trim();
     if (!question) return;
     var answer = answerFor(question);
-    $('conversation').textContent = 'ご主人様：' + question + '\nヤニねこ：' + answer;
     speak(answer);
   }
 
@@ -483,14 +468,14 @@
   $('talkBtn').addEventListener('click', function () {
     wakeUntil = Date.now() + 60000;
     if (!SpeechRecognition) {
-      $('conversation').textContent = 'このブラウザでは音声認識が使えません。下の文字入力を使ってにゃあ。';
+      $('talkSub').textContent = '音声認識が使えません。下の文字入力を使ってにゃあ';
       return;
     }
     if (listening) return;
     finalText = ''; interimText = ''; heardText = '';
     primeSpeech();
     setListeningUI(true);
-    $('conversation').textContent = '聞いていますにゃあ…';
+    $('talkSub').textContent = '聞いていますにゃあ…';
     recognition = new SpeechRecognition();
     recognition.lang = 'ja-JP';
     recognition.interimResults = true;
@@ -504,10 +489,10 @@
         else interimText += transcript;
       }
       heardText = finalText || interimText;
-      $('conversation').textContent = '認識中：' + heardText;
+      $('talkSub').textContent = '聞き取っていますにゃあ…';
     };
     recognition.onerror = function (event) {
-      $('conversation').textContent = '音声認識エラー：' + event.error + '\nもう一度タップしてにゃあ。';
+      $('talkSub').textContent = '音声認識エラー（' + event.error + '）。もう一度タップしてにゃあ';
     };
     recognition.onend = function () {
       heardText = finalText || interimText;
@@ -515,14 +500,14 @@
       $('stopBtn').disabled = false;
       if (heardText) {
         window.setTimeout(function () { ask(heardText); }, 450);
-      } else if ($('conversation').textContent.indexOf('エラー') === -1) {
-        $('conversation').textContent = '言葉を聞き取れませんでしたにゃあ。もう一度、少し近づいて話してにゃあ。';
+      } else if ($('talkSub').textContent.indexOf('エラー') === -1) {
+        $('talkSub').textContent = '聞き取れませんでした。もう一度、少し近づいて話してにゃあ';
       }
     };
     try { recognition.start(); }
     catch (error) {
       setListeningUI(false);
-      $('conversation').textContent = '音声認識を開始できませんでした：' + error.message;
+      $('talkSub').textContent = '音声認識を開始できませんでした';
     }
   });
 
