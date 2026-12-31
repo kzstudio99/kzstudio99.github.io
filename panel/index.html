@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ヤニねこ おうちパネル</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; padding: 10px;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
+    background: #eef7f1; color: #17352a; overflow-x: hidden;
+  }
+  main { max-width: 560px; margin: 0 auto; }
+  .top {
+    display: flex; align-items: center; justify-content: space-between;
+    background: #173f31; color: #fff; border-radius: 18px; padding: 12px 16px;
+  }
+  #date { font-size: 16px; font-weight: 700; }
+  #place { font-size: 13px; opacity: .82; margin-top: 3px; }
+  #clock { font-size: 54px; line-height: 1; font-weight: 800; letter-spacing: 1px; }
+  #clock small { font-size: 22px; opacity: .75; }
+  .grid { display: flex; margin: 10px -5px 0; }
+  .card {
+    background: #fff; border: 1px solid #cfe5d8; border-radius: 16px;
+    padding: 12px 14px; margin: 0 5px; box-shadow: 0 2px 10px rgba(30,80,60,.06);
+  }
+  .half { flex: 1; min-width: 0; }
+  .full { margin: 10px 0 0; }
+  h2 { font-size: 14px; color: #52796b; margin: 0 0 7px; letter-spacing: .08em; }
+  #nowWeather { font-size: 27px; font-weight: 800; line-height: 1.25; }
+  #todayWeather { font-size: 15px; line-height: 1.55; margin-top: 5px; }
+  #garbageToday { font-size: 24px; font-weight: 800; color: #c75109; line-height: 1.3; }
+  #garbageTomorrow { font-size: 16px; line-height: 1.55; margin-top: 6px; }
+  #plan { font-size: 17px; line-height: 1.65; white-space: pre-wrap; min-height: 28px; }
+  #week { display: flex; flex-wrap: wrap; margin: 0 -3px; }
+  .day {
+    width: 25%; padding: 6px 3px; text-align: center;
+  }
+  .dayInner { background: #f2f8f4; border-radius: 11px; padding: 7px 2px; min-height: 82px; }
+  .dow { font-size: 13px; font-weight: 700; }
+  .sun { color: #c0392b; } .sat { color: #2471a3; }
+  .wx { font-size: 14px; font-weight: 700; line-height: 1.35; min-height: 38px; margin-top: 3px; }
+  .temp { font-size: 14px; } .rain { font-size: 12px; color: #52796b; }
+  .talkCard { margin-top: 10px; background: #fff; border: 1px solid #b9dcc8; border-radius: 18px; padding: 12px; }
+  #talkBtn {
+    width: 100%; border: 0; border-radius: 16px; padding: 10px 14px;
+    background: #27865f; color: #fff; display: flex; align-items: center; text-align: left;
+    touch-action: manipulation;
+  }
+  #talkBtn.listening { background: #d97706; }
+  #talkBtn img {
+    width: 64px; height: 64px; border-radius: 50%; object-fit: cover; object-position: 50% 12%;
+    border: 3px solid rgba(255,255,255,.85); margin-right: 13px; background: #123d6b;
+  }
+  #talkTitle { font-size: 22px; font-weight: 800; }
+  #talkSub { font-size: 14px; opacity: .9; margin-top: 3px; line-height: 1.4; }
+  #conversation {
+    min-height: 62px; background: #eef7f2; border-radius: 13px; padding: 11px 12px;
+    margin-top: 10px; font-size: 16px; line-height: 1.55; white-space: pre-wrap; word-break: break-word;
+  }
+  .row { display: flex; margin-top: 9px; }
+  #textInput {
+    flex: 1; min-width: 0; font-size: 16px; padding: 11px; border: 1px solid #b9dcc8;
+    border-radius: 11px; margin-right: 8px;
+  }
+  .smallBtn {
+    border: 0; border-radius: 11px; padding: 11px 14px; font-size: 15px; font-weight: 700;
+    background: #52796b; color: #fff;
+  }
+  #stopBtn { background: #b55242; margin-left: 8px; }
+  #stopBtn:disabled { background: #c8d5ce; }
+  #status { text-align: center; color: #6b8579; font-size: 12px; margin: 10px 0 2px; line-height: 1.5; }
+  body.night { background: #07110d; color: #d8e8de; }
+  body.night .top { background: #0d241b; }
+  body.night .card, body.night .talkCard { background: #10251e; border-color: #24483a; box-shadow: none; }
+  body.night h2, body.night #status { color: #8fb3a2; }
+  body.night .dayInner, body.night #conversation { background: #163128; }
+  body.night #textInput { background: #0d241b; color: #fff; border-color: #2c5747; }
+  @media (max-width: 380px) {
+    body { padding: 7px; }
+    #clock { font-size: 44px; }
+    #date { font-size: 14px; }
+    #nowWeather { font-size: 23px; }
+    #garbageToday { font-size: 21px; }
+    #talkTitle { font-size: 19px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <section class="top">
+    <div>
+      <div id="date">読み込み中</div>
+      <div id="place">大阪・八尾付近</div>
+    </div>
+    <div id="clock">--:--</div>
+  </section>
+
+  <div class="grid">
+    <section class="card half">
+      <h2>今の天気</h2>
+      <div id="nowWeather">取得中…</div>
+      <div id="todayWeather"></div>
+    </section>
+    <section class="card half">
+      <h2>ゴミ出し</h2>
+      <div id="garbageToday">判定中…</div>
+      <div id="garbageTomorrow"></div>
+    </section>
+  </div>
+
+  <section class="card full">
+    <h2>直近の予定</h2>
+    <div id="plan">取得中…</div>
+  </section>
+
+  <section class="card full">
+    <h2>1週間天気</h2>
+    <div id="week">取得中…</div>
+  </section>
+
+  <section class="talkCard">
+    <button id="talkBtn" type="button">
+      <img src="../tv/yanineko.jpg" alt="ヤニねこ">
+      <span>
+        <span id="talkTitle">ヤニねこに話しかける</span>
+        <span id="talkSub" style="display:block">タップして、天気・ゴミ・予定を聞いてにゃあ</span>
+      </span>
+    </button>
+    <div id="conversation">ご主人様、今日もよろしくにゃあ。天気、ゴミ出し、予定を聞けますにゃあ。</div>
+    <div class="row">
+      <input id="textInput" type="text" placeholder="文字でも聞けます">
+      <button id="askBtn" class="smallBtn" type="button">聞く</button>
+      <button id="stopBtn" class="smallBtn" type="button" disabled>止める</button>
+    </div>
+  </section>
+
+  <div id="status">天気: Open-Meteo / 予定: 家族表示用カレンダー</div>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var LAT = 34.626, LON = 135.602;
+  var DOW = ['日','月','火','水','木','金','土'];
+  var weatherData = null;
+  var planLines = [];
+  var planLoaded = false;
+  var wakeUntil = 0;
+  var SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var recognition = null, listening = false;
+  var finalText = '', interimText = '', heardText = '';
+
+  function $(id) { return document.getElementById(id); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  var GARBAGE_EXCEPTIONS = {
+    '2026-12-26': '', '2026-12-27': '',
+    '2026-12-28': '燃えるゴミ・スプレー缶等',
+    '2026-12-29': 'プラスチック',
+    '2026-12-30': '埋立ゴミ',
+    '2026-12-31': '',
+    '2027-1-1': '', '2027-1-2': '', '2027-1-3': '',
+    '2027-1-4': '燃えるゴミ・スプレー缶等',
+    '2027-1-5': '',
+    '2027-1-6': '資源（ビン・缶）',
+    '2027-1-7': '燃えるゴミ・スプレー缶等',
+    '2027-1-8': '', '2027-1-9': '', '2027-1-10': ''
+  };
+  function dateKey(d) { return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+  function garbageEarly(d) {
+    var k = dateKey(d);
+    return k === '2026-12-28' || k === '2026-12-29' ||
+      (d.getFullYear() === 2027 && d.getMonth() === 0 && d.getDate() >= 4 && d.getDate() <= 12 && d.getDate() !== 6);
+  }
+  function garbageFor(d) {
+    var key = dateKey(d);
+    if (key in GARBAGE_EXCEPTIONS) return GARBAGE_EXCEPTIONS[key];
+    var dow = d.getDay(), nth = Math.ceil(d.getDate() / 7);
+    if (dow === 1 || dow === 4) return '燃えるゴミ';
+    if (dow === 2) return 'プラスチック';
+    if (dow === 3) {
+      if (nth === 1 || nth === 3) return '資源（ビン・缶）';
+      if (nth === 2) return 'ペットボトル';
+      if (nth === 4) return '複雑ゴミ';
+      if (nth === 5) return '埋立ゴミ';
+    }
+    return '';
+  }
+  function garbageLabel(d) {
+    var g = garbageFor(d);
+    return (g || 'なし') + (g && garbageEarly(d) ? '（午前8時まで）' : '');
+  }
+  function nextGarbage(from) {
+    for (var k = 1; k <= 10; k++) {
+      var d = new Date(from.getFullYear(), from.getMonth(), from.getDate() + k);
+      if (garbageFor(d)) return { date: d, label: garbageLabel(d) };
+    }
+    return null;
+  }
+
+  function tick() {
+    var now = new Date();
+    $('date').textContent = now.getFullYear() + '年' + (now.getMonth() + 1) + '月' + now.getDate() +
+      '日（' + DOW[now.getDay()] + '）';
+    $('clock').innerHTML = pad(now.getHours()) + ':' + pad(now.getMinutes()) +
+      '<small>:' + pad(now.getSeconds()) + '</small>';
+    var tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    $('garbageToday').textContent = '今日: ' + garbageLabel(now);
+    var next = nextGarbage(now);
+    $('garbageTomorrow').textContent = '明日: ' + garbageLabel(tomorrow) +
+      (next && !garbageFor(tomorrow) ? '\n次は' + (next.date.getMonth() + 1) + '/' + next.date.getDate() +
+        '（' + DOW[next.date.getDay()] + '）' + next.label : '');
+    var night = (now.getHours() >= 23 || now.getHours() < 6) && Date.now() > wakeUntil &&
+      location.search.indexOf('day=1') === -1;
+    if (location.search.indexOf('night=1') !== -1 && Date.now() > wakeUntil) night = true;
+    document.body.className = night ? 'night' : '';
+  }
+  document.addEventListener('click', function () {
+    if (document.body.className === 'night') {
+      wakeUntil = Date.now() + 60000;
+      tick();
+    }
+  }, true);
+
+  function wxText(code) {
+    if (code === 0) return '晴れ';
+    if (code === 1 || code === 2) return '晴れ時々曇り';
+    if (code === 3) return '曇り';
+    if (code === 45 || code === 48) return '霧';
+    if (code >= 51 && code <= 57) return '弱い雨';
+    if (code >= 61 && code <= 67) return '雨';
+    if (code >= 71 && code <= 77) return '雪';
+    if (code >= 80 && code <= 82) return 'にわか雨';
+    if (code === 85 || code === 86) return '雪';
+    if (code >= 95) return '雷雨';
+    return '—';
+  }
+  function wxCategory(code) {
+    if (code === 0 || code === 1) return '晴れ';
+    if (code === 2 || code === 3 || code === 45 || code === 48) return '曇り';
+    if ((code >= 71 && code <= 77) || code === 85 || code === 86) return '雪';
+    if (code >= 95) return '雷雨';
+    return '雨';
+  }
+  function wxDaily(codes) {
+    if (!codes || !codes.length) return null;
+    var counts = {}, order = [], i, c;
+    for (i = 0; i < codes.length; i++) {
+      c = wxCategory(codes[i]);
+      if (!counts[c]) { counts[c] = 0; order.push(c); }
+      counts[c]++;
+    }
+    var sorted = order.slice().sort(function (a, b) { return counts[b] - counts[a]; });
+    var main = sorted[0], sub = sorted[1];
+    if (!sub || counts[sub] <= 2) {
+      if (main === '曇り' && counts['雨'] >= 2) return '曇り時々雨';
+      if (main === '晴れ' && counts['曇り'] >= 3) return '晴れ時々曇り';
+      return main;
+    }
+    var half = Math.floor(codes.length / 2);
+    function dominant(list) {
+      var m = {}, best = null, j, cc;
+      for (j = 0; j < list.length; j++) {
+        cc = wxCategory(list[j]); m[cc] = (m[cc] || 0) + 1;
+        if (!best || m[cc] > m[best]) best = cc;
+      }
+      return best;
+    }
+    function countCat(list, cat) {
+      var n = 0, j;
+      for (j = 0; j < list.length; j++) if (wxCategory(list[j]) === cat) n++;
+      return n;
+    }
+    var first = dominant(codes.slice(0, half)), second = dominant(codes.slice(half));
+    if (first !== second && counts[second] >= 3 &&
+        countCat(codes.slice(0, half), second) <= 1 &&
+        countCat(codes.slice(half), first) <= 1) return first + 'のち' + second;
+    return main + '時々' + sub;
+  }
+  function dayCodes(d, index) {
+    var codes = [];
+    if (!d.hourly || !d.hourly.time) return codes;
+    for (var h = 0; h < d.hourly.time.length; h++) {
+      var ht = d.hourly.time[h];
+      if (ht.substr(0, 10) === d.daily.time[index]) {
+        var hour = +ht.substr(11, 2);
+        if (hour >= 6 && hour <= 18) codes.push(d.hourly.weather_code[h]);
+      }
+    }
+    return codes;
+  }
+  function dailyWeather(index) {
+    if (!weatherData || !weatherData.daily.time[index]) return null;
+    var d = weatherData;
+    return {
+      text: wxDaily(dayCodes(d, index)) || wxText(d.daily.weather_code[index]),
+      max: Math.round(d.daily.temperature_2m_max[index]),
+      min: Math.round(d.daily.temperature_2m_min[index]),
+      pop: d.daily.precipitation_probability_max[index]
+    };
+  }
+
+  function getJSON(url, ok, ng) {
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', url, true);
+    xhr.onreadystatechange = function () {
+      if (xhr.readyState !== 4) return;
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try { ok(JSON.parse(xhr.responseText)); } catch (e) { ng(); }
+      } else ng();
+    };
+    xhr.onerror = ng;
+    try { xhr.timeout = 8000; xhr.ontimeout = ng; } catch (e) {}
+    xhr.send();
+  }
+
+  function loadWeather() {
+    var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + LAT + '&longitude=' + LON +
+      '&current=temperature_2m,weather_code,precipitation&hourly=weather_code' +
+      '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
+      '&timezone=Asia%2FTokyo&forecast_days=7';
+    getJSON(url, function (d) {
+      weatherData = d;
+      $('nowWeather').textContent = wxText(d.current.weather_code) + ' ' +
+        (Math.round(d.current.temperature_2m * 10) / 10) + '℃';
+      var today = dailyWeather(0);
+      $('todayWeather').textContent = '今日は' + today.text + '\n最高' + today.max + '℃ / 最低' +
+        today.min + '℃ / 雨' + (today.pop == null ? '—' : today.pop + '%');
+      var html = '';
+      for (var i = 0; i < d.daily.time.length; i++) {
+        var p = d.daily.time[i].split('-');
+        var dt = new Date(+p[0], +p[1] - 1, +p[2]);
+        var w = dailyWeather(i);
+        var cls = dt.getDay() === 0 ? 'sun' : (dt.getDay() === 6 ? 'sat' : '');
+        html += '<div class="day"><div class="dayInner"><div class="dow ' + cls + '">' +
+          (i === 0 ? '今日' : (+p[1]) + '/' + (+p[2]) + '（' + DOW[dt.getDay()] + '）') +
+          '</div><div class="wx">' + esc(w.text) + '</div><div class="temp">' +
+          '<span style="color:#c0392b">' + w.max + '°</span> / <span style="color:#2471a3">' + w.min +
+          '°</span></div><div class="rain">雨 ' + (w.pop == null ? '—' : w.pop + '%') +
+          '</div></div></div>';
+      }
+      $('week').innerHTML = html;
+      var now = new Date();
+      $('status').textContent = '天気更新 ' + pad(now.getHours()) + ':' + pad(now.getMinutes()) +
+        ' / 予定は家族表示用カレンダー';
+    }, function () {
+      if (!weatherData) {
+        $('nowWeather').textContent = '取得できません';
+        $('todayWeather').textContent = '通信を確認してください';
+        $('week').textContent = '週間天気を取得できませんでした';
+      } else {
+        $('status').textContent = '天気の再取得に失敗しました。前回の表示です。';
+      }
+    });
+  }
+
+  function loadPlan() {
+    getJSON('../tv/plan.json?_=' + new Date().getTime(), function (items) {
+      var now = new Date(), lines = [];
+      for (var i = 0; i < items.length && lines.length < 3; i++) {
+        var d = new Date(items[i].dt);
+        if (isNaN(d.getTime())) continue;
+        if (d < new Date(now.getFullYear(), now.getMonth(), now.getDate())) continue;
+        var when = d.toDateString() === now.toDateString() ? '今日' :
+          (d.getMonth() + 1) + '/' + d.getDate() + '（' + DOW[d.getDay()] + '）';
+        var time = (d.getHours() || d.getMinutes()) ? ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) : '';
+        lines.push(when + time + ' ' + items[i].title);
+      }
+      planLines = lines;
+      planLoaded = true;
+      $('plan').textContent = lines.length ? lines.join('\n') : '今週の予定はありません';
+    }, function () {
+      if (!planLoaded) $('plan').textContent = '予定を取得できませんでした';
+    });
+  }
+
+  function japaneseVoices() {
+    if (!('speechSynthesis' in window)) return [];
+    return window.speechSynthesis.getVoices().filter(function (voice) {
+      return /^ja([-_]|$)/i.test(voice.lang || '');
+    });
+  }
+  function primeSpeech() {
+    if (!('speechSynthesis' in window)) return;
+    try {
+      window.speechSynthesis.resume();
+      var primer = new SpeechSynthesisUtterance('にゃあ');
+      primer.lang = 'ja-JP'; primer.volume = 0; primer.rate = 10;
+      window.speechSynthesis.speak(primer);
+    } catch (e) {}
+  }
+  function speak(text) {
+    if (!('speechSynthesis' in window)) return;
+    window.speechSynthesis.resume();
+    var utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = 'ja-JP'; utterance.rate = 1.0; utterance.pitch = 1.12;
+    var voices = japaneseVoices();
+    if (voices.length) {
+      utterance.voice = voices.filter(function (v) {
+        return /kyoko|o-ren|otoya|female/i.test(v.name);
+      })[0] || voices[0];
+    }
+    utterance.onstart = function () { $('talkSub').textContent = '話していますにゃあ'; };
+    utterance.onend = function () { $('talkSub').textContent = 'タップして、天気・ゴミ・予定を聞いてにゃあ'; };
+    utterance.onerror = function () { $('talkSub').textContent = '声が出ませんでした。文字で表示していますにゃあ'; };
+    window.speechSynthesis.speak(utterance);
+    window.setTimeout(function () {
+      if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+    }, 600);
+  }
+
+  function answerFor(question) {
+    var q = question.replace(/[\s　、。！？!?]/g, '');
+    var now = new Date();
+    var tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    if (/ゴミ|ごみ|収集/.test(q)) {
+      if (/明日/.test(q)) return '明日のゴミ出しは、' + garbageLabel(tomorrow) + 'ですにゃあ。';
+      if (/今日|今/.test(q)) return '今日のゴミ出しは、' + garbageLabel(now) + 'ですにゃあ。';
+      var next = nextGarbage(now);
+      return '今日は' + garbageLabel(now) + '、明日は' + garbageLabel(tomorrow) + 'ですにゃあ。' +
+        (next ? '次は' + (next.date.getMonth() + 1) + '月' + next.date.getDate() + '日（' +
+          DOW[next.date.getDay()] + '）の' + next.label + 'ですにゃあ。' : '');
+    }
+    if (/洗濯/.test(q)) {
+      var lw = dailyWeather(/明日/.test(q) ? 1 : 0);
+      if (!lw) return '天気をまだ取得できていないので、少し待ってから聞いてにゃあ。';
+      if (lw.pop != null && lw.pop >= 50) return (/明日/.test(q) ? '明日' : '今日') + 'は' + lw.text +
+        'で、雨の確率が' + lw.pop + '％ありますにゃあ。洗濯物は部屋干しが安心ですにゃあ。';
+      return (/明日/.test(q) ? '明日' : '今日') + 'は' + lw.text + 'で、雨の確率は' +
+        (lw.pop == null ? '不明' : lw.pop + '％') + 'ですにゃあ。外干しできそうですが、空模様は見てにゃあ。';
+    }
+    if (/天気|気温|雨|晴れ|曇り/.test(q)) {
+      var index = /明日/.test(q) ? 1 : 0;
+      var w = dailyWeather(index);
+      if (!w) return '天気をまだ取得できていないので、少し待ってから聞いてにゃあ。';
+      return (index ? '明日' : '今日') + 'の八尾は' + w.text + '、最高' + w.max + '℃、最低' + w.min +
+        '℃、雨の確率は' + (w.pop == null ? '不明' : w.pop + '％') + 'ですにゃあ。';
+    }
+    if (/予定|スケジュール|カレンダー/.test(q)) {
+      if (!planLoaded) return '予定をまだ取得できていないので、少し待ってから聞いてにゃあ。';
+      return planLines.length ? '直近の予定は、' + planLines.join('。') + 'ですにゃあ。' :
+        '家族表示用カレンダーに、今週の予定はありませんにゃあ。';
+    }
+    if (/何時|時刻|時間/.test(q)) return '今は' + now.getHours() + '時' + pad(now.getMinutes()) + '分ですにゃあ。';
+    if (/何日|曜日|今日は/.test(q)) return '今日は' + now.getFullYear() + '年' + (now.getMonth() + 1) + '月' +
+      now.getDate() + '日、' + DOW[now.getDay()] + '曜日ですにゃあ。';
+    if (/おはよう/.test(q)) return 'おはようにゃあ、ご主人様。今日もよろしくにゃあ。';
+    if (/こんにちは/.test(q)) return 'こんにちはにゃあ、ご主人様。';
+    if (/こんばんは/.test(q)) return 'こんばんはにゃあ、ご主人様。おつかれさまにゃあ。';
+    if (/ただいま/.test(q)) return 'おかえりにゃあ、ご主人様。';
+    if (/おやすみ/.test(q)) return 'おやすみにゃあ、ご主人様。よく寝てにゃあ。';
+    if (/ありがとう/.test(q)) return 'どういたしましてにゃあ、ご主人様。';
+    if (/名前|誰/.test(q)) return 'ヤニねこですにゃあ。おうちパネル担当ですにゃあ。';
+    if (/献立|晩ご飯|夕食|ご飯/.test(q)) {
+      return '自由会話サーバーがつながったら、冷蔵庫の材料から一緒に考えますにゃあ。今夜の候補なら、鶏むねとキャベツの味噌炒めに、豆腐の味噌汁はどうかにゃあ。キュウリと回鍋肉は避けますにゃあ。';
+    }
+    return '「' + question + '」ですね、ご主人様。自由会話サーバーはまだ接続前なので、今は天気、ゴミ出し、予定、時刻に答えられますにゃあ。';
+  }
+
+  function ask(question) {
+    question = String(question || '').trim();
+    if (!question) return;
+    var answer = answerFor(question);
+    $('conversation').textContent = 'ご主人様：' + question + '\nヤニねこ：' + answer;
+    speak(answer);
+  }
+
+  function setListeningUI(active) {
+    listening = active;
+    $('talkBtn').className = active ? 'listening' : '';
+    $('talkTitle').textContent = active ? '聞いています…' : 'ヤニねこに話しかける';
+    $('talkSub').textContent = active ? '話し終わったら、少し待ってにゃあ' :
+      'タップして、天気・ゴミ・予定を聞いてにゃあ';
+    $('stopBtn').disabled = !active;
+  }
+
+  $('talkBtn').addEventListener('click', function () {
+    wakeUntil = Date.now() + 60000;
+    if (!SpeechRecognition) {
+      $('conversation').textContent = 'このブラウザでは音声認識が使えません。下の文字入力を使ってにゃあ。';
+      return;
+    }
+    if (listening) return;
+    finalText = ''; interimText = ''; heardText = '';
+    primeSpeech();
+    setListeningUI(true);
+    $('conversation').textContent = '聞いていますにゃあ…';
+    recognition = new SpeechRecognition();
+    recognition.lang = 'ja-JP';
+    recognition.interimResults = true;
+    recognition.continuous = false;
+    recognition.maxAlternatives = 1;
+    recognition.onresult = function (event) {
+      interimText = '';
+      for (var i = event.resultIndex; i < event.results.length; i++) {
+        var transcript = event.results[i][0].transcript;
+        if (event.results[i].isFinal) finalText += transcript;
+        else interimText += transcript;
+      }
+      heardText = finalText || interimText;
+      $('conversation').textContent = '認識中：' + heardText;
+    };
+    recognition.onerror = function (event) {
+      $('conversation').textContent = '音声認識エラー：' + event.error + '\nもう一度タップしてにゃあ。';
+    };
+    recognition.onend = function () {
+      heardText = finalText || interimText;
+      setListeningUI(false);
+      $('stopBtn').disabled = false;
+      if (heardText) {
+        window.setTimeout(function () { ask(heardText); }, 450);
+      } else if ($('conversation').textContent.indexOf('エラー') === -1) {
+        $('conversation').textContent = '言葉を聞き取れませんでしたにゃあ。もう一度、少し近づいて話してにゃあ。';
+      }
+    };
+    try { recognition.start(); }
+    catch (error) {
+      setListeningUI(false);
+      $('conversation').textContent = '音声認識を開始できませんでした：' + error.message;
+    }
+  });
+
+  $('stopBtn').addEventListener('click', function () {
+    if (recognition && listening) {
+      try { recognition.stop(); } catch (e) {}
+    } else {
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      setListeningUI(false);
+      $('talkSub').textContent = 'タップして、天気・ゴミ・予定を聞いてにゃあ';
+    }
+  });
+  $('askBtn').addEventListener('click', function () {
+    primeSpeech();
+    ask($('textInput').value);
+    $('textInput').value = '';
+  });
+  $('textInput').addEventListener('keydown', function (event) {
+    if (event.keyCode === 13) $('askBtn').click();
+  });
+  if ('speechSynthesis' in window) window.speechSynthesis.onvoiceschanged = function () {};
+
+  tick(); loadWeather(); loadPlan();
+  window.setInterval(tick, 1000);
+  window.setInterval(loadWeather, 15 * 60 * 1000);
+  window.setInterval(loadPlan, 30 * 60 * 1000);
+})();
+</script>
+</body>
+</html>
