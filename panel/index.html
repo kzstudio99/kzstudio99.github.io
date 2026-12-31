@@ -376,8 +376,7 @@
     });
   }
   function primeSpeech() {
-    if (!('speechSynthesis' in window) || speechPrimed) return;
-    speechPrimed = true;
+    if (!('speechSynthesis' in window)) return;
     try {
       window.speechSynthesis.resume();
       var primer = new SpeechSynthesisUtterance('にゃあ');
@@ -532,13 +531,6 @@
 
   $('talkBtn').addEventListener('click', function () {
     wakeUntil = Date.now() + 60000;
-    if (!audioPrimed) {
-      audioPrimed = true;
-      audioPlayer = $('voicePlayer');
-      audioPlayer.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
-      var primePromise = audioPlayer.play();
-      if (primePromise && primePromise.then) primePromise.then(function () { audioPlayer.pause(); }).catch(function () {});
-    }
     if (!SpeechRecognition) {
       $('talkSub').textContent = 'このブラウザでは音声認識が使えませんにゃあ';
       return;
@@ -555,6 +547,10 @@
       return;
     }
     finalText = ''; interimText = ''; heardText = '';
+    audioPlayer = $('voicePlayer');
+    audioPlayer.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+    var primePromise = audioPlayer.play();
+    if (primePromise && primePromise.then) primePromise.then(function () { audioPlayer.pause(); }).catch(function () {});
     primeSpeech();
     setListeningUI(true);
     $('talkSub').textContent = '聞いていますにゃあ…';
