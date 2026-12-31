@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ヤニねこ 滑らかな声テスト</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 16px; background: #eef7f0; color: #12352a;
+         font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif; }
+  h1 { font-size: 22px; margin: 4px 0 8px; }
+  p { font-size: 15px; line-height: 1.6; }
+  button { display: block; width: 100%; min-height: 64px; margin: 12px 0; padding: 12px;
+           font-size: 18px; font-weight: 700; border: 0; border-radius: 16px;
+           background: #2f8f6b; color: #fff; }
+  button:active { opacity: .8; }
+  #status { background: #fff; border-radius: 14px; padding: 12px; font-size: 15px;
+            line-height: 1.6; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h1>滑らかな声テスト</h1>
+<p>サーバー側で作った音声ファイルを、iPhone 7のスピーカーから流せるか試しますにゃあ。</p>
+<button id="playBtn" type="button">1. 音声ファイルを再生</button>
+<button id="talkBtn" type="button">2. 話しかけてから再生</button>
+<button id="webAudioBtn" type="button">3. Web Audioで再生</button>
+<div id="status">準備できましたにゃあ。</div>
+<audio id="player" src="sample.mp3" preload="auto"></audio>
+<script>
+(function () {
+  'use strict';
+  var status = document.getElementById('status');
+  var player = document.getElementById('player');
+  function setStatus(text) { status.textContent = text; }
+
+  function playFile(label) {
+    try { player.pause(); player.currentTime = 0; } catch (e) {}
+    var promise = player.play();
+    if (promise && promise.then) {
+      promise.then(function () { setStatus(label + '：再生していますにゃあ。スピーカーから聞こえますか？'); })
+             .catch(function (error) { setStatus(label + '：再生できませんでした（' + error.name + '）'); });
+    } else {
+      setStatus(label + '：再生していますにゃあ。');
+    }
+  }
+
+  document.getElementById('playBtn').addEventListener('click', function () { playFile('1'); });
+
+  document.getElementById('talkBtn').addEventListener('click', function () {
+    var Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Recognition) { setStatus('音声認識が使えませんにゃあ。'); return; }
+    var recognition = new Recognition();
+    recognition.lang = 'ja-JP';
+    recognition.interimResults = true;
+    recognition.continuous = false;
+    var heard = '';
+    recognition.onresult = function (event) {
+      heard = '';
+      for (var i = 0; i < event.results.length; i++) heard += event.results[i][0].transcript;
+    };
+    recognition.onerror = function (event) { setStatus('音声認識エラー：' + event.error); };
+    recognition.onend = function () {
+      setStatus('聞き取りましたにゃあ：' + (heard || '（文字なし）') + '\n0.5秒後に音声ファイルを再生しますにゃあ。');
+      setTimeout(function () { playFile('2'); }, 500);
+    };
+    try { recognition.start(); setStatus('聞いていますにゃあ。何か話してくださいにゃあ。'); }
+    catch (error) { setStatus('開始できませんでした：' + error.message); }
+  });
+
+  document.getElementById('webAudioBtn').addEventListener('click', function () {
+    var AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) { setStatus('Web Audioが使えませんにゃあ。'); return; }
+    var context = new AudioContext();
+    setStatus('読み込んでいますにゃあ…');
+    fetch('sample.mp3').then(function (response) { return response.arrayBuffer(); })
+      .then(function (buffer) { return context.decodeAudioData(buffer); })
+      .then(function (decoded) {
+        var source = context.createBufferSource();
+        source.buffer = decoded;
+        source.connect(context.destination);
+        source.start(0);
+        setStatus('3：Web Audioで再生していますにゃあ。スピーカーから聞こえますか？');
+      })
+      .catch(function (error) { setStatus('3：再生できませんでした（' + error.message + '）'); });
+  });
+})();
+</script>
+</body>
+</html>
