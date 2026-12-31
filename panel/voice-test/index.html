@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ヤニねこ音声テスト</title>
+<title>ヤニねこ音声テスト v2</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body {
@@ -55,7 +55,7 @@
 <body>
 <main>
   <div class="cat" aria-hidden="true">🐱</div>
-  <h1>ヤニねこ音声テスト</h1>
+  <h1>ヤニねこ音声テスト v2</h1>
   <p class="sub">iPhone 7のSafariで、読み上げ・音声認識・録音が使えるか確かめるページですにゃあ。</p>
 
   <section class="card">
@@ -81,6 +81,7 @@
     <p class="phrase">例：「ヤニねこ、明日のゴミ出しを教えて」<br>「今日の天気はどうかな」</p>
     <button id="listenBtn" type="button">タップして話す</button>
     <button id="stopListenBtn" class="danger" type="button" disabled>聞き取りを止める</button>
+    <button id="replyBtn" class="secondary" type="button" disabled>聞き取った内容を声で返す</button>
     <div id="listenStatus" class="status">まだ聞き取っていません。</div>
     <p class="small">認識できたら、聞き取った内容を声で返します。</p>
   </section>
@@ -110,6 +111,8 @@
   var recognition = null;
   var listening = false;
   var finalText = '';
+  var interimText = '';
+  var heardText = '';
   var listenStartedAt = 0;
   var mediaStream = null;
   var recorder = null;
@@ -156,7 +159,10 @@
       log('読み上げ不可');
       return;
     }
-    window.speechSynthesis.cancel();
+    log('読み上げ要求 speaking=' + window.speechSynthesis.speaking +
+        ' pending=' + window.speechSynthesis.pending +
+        ' paused=' + window.speechSynthesis.paused);
+    window.speechSynthesis.resume();
     var utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = 'ja-JP';
     utterance.rate = 1.0;
@@ -180,6 +186,27 @@
       log('読み上げエラー ' + (event.error || '不明'));
     };
     window.speechSynthesis.speak(utterance);
+    window.setTimeout(function () {
+      log('読み上げ状態 speaking=' + window.speechSynthesis.speaking +
+          ' pending=' + window.speechSynthesis.pending +
+          ' paused=' + window.speechSynthesis.paused);
+      if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+    }, 600);
+  }
+
+  function primeSpeech() {
+    if (!('speechSynthesis' in window)) return;
+    try {
+      window.speechSynthesis.resume();
+      var primer = new SpeechSynthesisUtterance('にゃあ');
+      primer.lang = 'ja-JP';
+      primer.volume = 0;
+      primer.rate = 10;
+      window.speechSynthesis.speak(primer);
+      log('読み上げ準備を実行');
+    } catch (error) {
+      log('読み上げ準備失敗 ' + error.message);
+    }
   }
 
   $('speakBtn').addEventListener('click', function () {
@@ -192,6 +219,7 @@
     $('listenBtn').className = active ? 'listening' : '';
     $('listenBtn').textContent = active ? '聞き取り中…' : 'タップして話す';
     $('stopListenBtn').disabled = !active;
+    if (active) $('stopListenBtn').textContent = '聞き取りを止める';
   }
 
   $('listenBtn').addEventListener('click', function () {
@@ -201,6 +229,12 @@
       return;
     }
     finalText = '';
+    interimText = '';
+    heardText = '';
+    $('replyBtn').disabled = true;
+    primeSpeech();
+    setListeningUI(true);
+    $('listenStatus').textContent = 'マイクを準備しています…';
     recognition = new SpeechRecognition();
     recognition.lang = 'ja-JP';
     recognition.interimResults = true;
@@ -214,15 +248,20 @@
       log('音声認識開始');
     };
     recognition.onresult = function (event) {
-      var interim = '';
+      interimText = '';
       for (var i = event.resultIndex; i < event.results.length; i++) {
         var transcript = event.results[i][0].transcript;
         if (event.results[i].isFinal) finalText += transcript;
-        else interim += transcript;
+        else interimText += transcript;
       }
-      $('listenStatus').textContent = '認識中：' + (finalText + interim);
-      log('認識結果 final="' + finalText + '" interim="' + interim + '"');
+      heardText = finalText || interimText;
+      $('listenStatus').textContent = '認識中：' + heardText;
+      $('replyBtn').disabled = !heardText;
+      log('認識結果 final="' + finalText + '" interim="' + interimText + '"');
     };
+    recognition.onaudiostart = function () { log('マイク入力開始'); };
+    recognition.onspeechstart = function () { log('声を検出'); };
+    recognition.onspeechend = function () { log('声の終わりを検出'); };
     recognition.onerror = function (event) {
       $('listenStatus').textContent = '音声認識エラー：' + event.error;
       log('音声認識エラー ' + event.error);
@@ -230,10 +269,16 @@
     recognition.onend = function () {
       var seconds = listenStartedAt ? ((Date.now() - listenStartedAt) / 1000).toFixed(1) : '?';
       setListeningUI(false);
-      log('音声認識終了 ' + seconds + '秒 final="' + finalText + '"');
-      if (finalText) {
-        $('listenStatus').textContent = '聞き取れました：' + finalText;
-        speak('聞こえたにゃあ。ご主人様は「' + finalText + '」と言いましたにゃあ。', $('listenStatus'));
+      $('stopListenBtn').disabled = false;
+      $('stopListenBtn').textContent = '返答を止める／リセット';
+      heardText = finalText || interimText;
+      $('replyBtn').disabled = !heardText;
+      log('音声認識終了 ' + seconds + '秒 final="' + finalText + '" interim="' + interimText + '"');
+      if (heardText) {
+        $('listenStatus').textContent = '聞き取れました：' + heardText + '\n声で返します…';
+        window.setTimeout(function () {
+          speak('聞こえたにゃあ。ご主人様は「' + heardText + '」と言いましたにゃあ。', $('listenStatus'));
+        }, 450);
       } else if ($('listenStatus').textContent.indexOf('エラー') === -1) {
         $('listenStatus').textContent = '言葉を聞き取れませんでした。もう一度、少し近づいて話してください。';
       }
@@ -251,7 +296,19 @@
   $('stopListenBtn').addEventListener('click', function () {
     if (recognition && listening) {
       log('手動停止');
-      recognition.stop();
+      try { recognition.stop(); } catch (error) { log('停止失敗 ' + error.message); }
+    } else {
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      setListeningUI(false);
+      $('listenStatus').textContent = '止めました。もう一度試せます。';
+      log('読み上げ停止・リセット');
+    }
+  });
+
+  $('replyBtn').addEventListener('click', function () {
+    if (heardText) {
+      primeSpeech();
+      speak('聞こえたにゃあ。ご主人様は「' + heardText + '」と言いましたにゃあ。', $('listenStatus'));
     }
   });
 
