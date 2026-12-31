@@ -121,6 +121,10 @@
   var wakeUntil = 0;
   var SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   var recognition = null, listening = false, speaking = false, speechPrimed = false;
+  var RELAY_URL = 'https://yanineko-panel.xray2nd.workers.dev/';
+  var RELAY_TOKEN = 'bb2f18f84428b9032451ddc1f340a36e';
+  var chatHistory = [];
+  var audioPlayer = null;
   var finalText = '', interimText = '', heardText = '';
 
   function $(id) { return document.getElementById(id); }
@@ -433,17 +437,74 @@
     if (/おやすみ/.test(q)) return 'おやすみにゃあ、ご主人様。よく寝てにゃあ。';
     if (/ありがとう/.test(q)) return 'どういたしましてにゃあ、ご主人様。';
     if (/名前|誰/.test(q)) return 'ヤニねこですにゃあ。おうちパネル担当ですにゃあ。';
-    if (/献立|晩ご飯|夕食|ご飯/.test(q)) {
-      return '自由会話サーバーがつながったら、冷蔵庫の材料から一緒に考えますにゃあ。今夜の候補なら、鶏むねとキャベツの味噌炒めに、豆腐の味噌汁はどうかにゃあ。キュウリと回鍋肉は避けますにゃあ。';
+    return null; // それ以外は自由会話サーバーへ
+  }
+
+  function contextSummary() {
+    var now = new Date();
+    var tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    var lines = ['今は' + now.getFullYear() + '年' + (now.getMonth() + 1) + '月' + now.getDate() +
+      '日' + DOW[now.getDay()] + '曜日、' + now.getHours() + '時' + pad(now.getMinutes()) + '分。大阪・八尾付近。'];
+    var w0 = dailyWeather(0), w1 = dailyWeather(1);
+    if (w0) lines.push('今日の天気: ' + w0.text + '、最高' + w0.max + '度、最低' + w0.min +
+      '度、雨の確率' + (w0.pop == null ? '不明' : w0.pop + 'パーセント'));
+    if (w1) lines.push('明日の天気: ' + w1.text + '、最高' + w1.max + '度、最低' + w1.min +
+      '度、雨の確率' + (w1.pop == null ? '不明' : w1.pop + 'パーセント'));
+    lines.push('ゴミ出し: 今日は' + garbageLabel(now) + '、明日は' + garbageLabel(tomorrow));
+    lines.push(planLines.length ? '直近の予定: ' + planLines.join('。') : '直近の予定: なし');
+    return lines.join('\n');
+  }
+
+  function playAudioBase64(base64, fallbackText) {
+    try {
+      var binary = atob(base64);
+      var bytes = new Uint8Array(binary.length);
+      for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      var url = URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' }));
+      if (!audioPlayer) audioPlayer = new Audio();
+      audioPlayer.src = url;
+      speaking = true;
+      $('talkSub').textContent = '話しています。止めるにはもう一度タップにゃあ';
+      audioPlayer.onended = function () {
+        speaking = false;
+        URL.revokeObjectURL(url);
+        $('talkSub').textContent = 'タップして、天気・ゴミ・予定を聞いてにゃあ';
+      };
+      audioPlayer.onerror = function () { speaking = false; speak(fallbackText); };
+      var promise = audioPlayer.play();
+      if (promise && promise.catch) promise.catch(function () { speaking = false; speak(fallbackText); });
+    } catch (e) {
+      speaking = false;
+      speak(fallbackText);
     }
-    return '「' + question + '」ですね、ご主人様。自由会話サーバーはまだ接続前なので、今は天気、ゴミ出し、予定、時刻に答えられますにゃあ。';
+  }
+
+  function askRelay(question) {
+    $('talkSub').textContent = '考えていますにゃあ…';
+    fetch(RELAY_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Panel-Token': RELAY_TOKEN },
+      body: JSON.stringify({ question: question, context: contextSummary(), history: chatHistory })
+    }).then(function (response) { return response.json(); })
+      .then(function (data) {
+        if (!data || !data.answer) throw new Error('no answer');
+        chatHistory.push({ role: 'user', text: question });
+        chatHistory.push({ role: 'model', text: data.answer });
+        if (chatHistory.length > 12) chatHistory = chatHistory.slice(-12);
+        if (data.audioWavBase64) playAudioBase64(data.audioWavBase64, data.answer);
+        else speak(data.answer);
+      })
+      .catch(function () {
+        speak('ごめんなさいにゃあ、ご主人様。今は自由会話サーバーにつながりませんでしたにゃあ。天気、ゴミ出し、予定なら答えられますにゃあ。');
+      });
   }
 
   function ask(question) {
     question = String(question || '').trim();
     if (!question) return;
     var answer = answerFor(question);
-    speak(answer);
+    if (answer) { speak(answer); return; }
+    askRelay(question);
   }
 
   function setListeningUI(active) {
@@ -466,6 +527,7 @@
     }
     if (speaking) {
       window.speechSynthesis.cancel();
+      if (audioPlayer) { try { audioPlayer.pause(); } catch (e) {} }
       speaking = false;
       $('talkSub').textContent = 'タップして、天気・ゴミ・予定を聞いてにゃあ';
       return;
