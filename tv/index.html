@@ -72,7 +72,7 @@
     box-shadow: 0 3px 10px rgba(0,0,0,.3); }
   .day:last-child { margin-right: 0; }
   .day .dow { font-size: 23px; font-weight: bold; color: #0d3f8f; }
-  .day .wx { font-size: 29px; font-weight: bold; margin: 3px 0; }
+  .day .wx { font-size: 52px; line-height: 1.15; margin: 3px 0; }
   .day .temp { font-size: 24px; font-weight: bold; }
   .day .rain { font-size: 21px; color: #1273c9; }
   .sat { color: #1273c9 !important; } .sun { color: #e60023 !important; }
@@ -93,7 +93,7 @@
     #garbageTomorrow { font-size: 16px; } #plan { font-size: 16px; }
     .card h2 { font-size: 14px; }
     #weekLabel { font-size: 17px; }
-    .day .dow { font-size: 14px; } .day .wx { font-size: 19px; }
+    .day .dow { font-size: 14px; } .day .wx { font-size: 34px; }
     .day .temp { font-size: 15px; } .day .rain { font-size: 13px; }
     #tickerText { font-size: 18px; }
   }
@@ -122,7 +122,7 @@
     #plan { font-size: 16px; }
     #week { flex-wrap: wrap; }
     .day { flex: 1 1 28%; margin: 0 6px 8px 0; }
-    .day .dow { font-size: 14px; } .day .wx { font-size: 19px; }
+    .day .dow { font-size: 14px; } .day .wx { font-size: 34px; }
     .day .temp { font-size: 15px; white-space: nowrap; }
     .day .rain { font-size: 13px; white-space: nowrap; }
     #tickerText { font-size: 17px; }
@@ -282,6 +282,19 @@ function tickClock() {
   }
 }
 
+function wxIcon(wx) {
+  if (!wx) return '❓';
+  if (wx.indexOf('雷') >= 0) return '⛈️';
+  if (wx.indexOf('雪') >= 0) return '❄️';
+  var rain = wx.indexOf('雨') >= 0, sun = wx.indexOf('晴') >= 0, cloud = wx.indexOf('曇') >= 0;
+  if (rain && sun) return '🌦️';
+  if (rain) return '🌧️';
+  if (sun && cloud) return '⛅';
+  if (sun) return '☀️';
+  if (cloud) return '☁️';
+  if (wx.indexOf('霧') >= 0) return '🌫️';
+  return '❓';
+}
 function wxText(code) {
   if (code === 0) return '晴れ';
   if (code === 1 || code === 2) return '晴れ時々曇り';
@@ -389,7 +402,7 @@ function loadWeather() {
       var wx = wxDaily(dayCodes) || wxText(d.daily.weather_code[i]);
       html += '<div class="day"><div class="dow ' + cls + '">' +
         (i === 0 ? '今日' : (+p[1]) + '/' + (+p[2]) + '（' + DOW[dt.getDay()] + '）') +
-        '</div><div class="wx">' + wx + '</div>' +
+        '</div><div class="wx" title="' + wx + '">' + wxIcon(wx) + '</div>' +
         '<div class="temp"><span style="color:#ff9a9a">' + Math.round(d.daily.temperature_2m_max[i]) +
         '°</span> / <span style="color:#7fd0ff">' + Math.round(d.daily.temperature_2m_min[i]) + '°</span></div>' +
         '<div class="rain">雨 ' + (d.daily.precipitation_probability_max[i] == null ? '—' :
