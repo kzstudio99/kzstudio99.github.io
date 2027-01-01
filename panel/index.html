@@ -479,14 +479,26 @@
       audioPlayer.src = url;
       speaking = true;
       $('talkSub').textContent = '話しています。止めるにはもう一度タップにゃあ';
+      var fallbackDone = false;
+      function fallbackOnce() {
+        if (fallbackDone || audioPlayer.src !== url) return;
+        fallbackDone = true;
+        speaking = false;
+        audioPlayer.onerror = null;
+        audioPlayer.onended = null;
+        speak(fallbackText);
+      }
       audioPlayer.onended = function () {
         speaking = false;
+        fallbackDone = true;
+        audioPlayer.onerror = null;
+        audioPlayer.onended = null;
         URL.revokeObjectURL(url);
         $('talkSub').textContent = 'タップして、天気・ゴミ・予定を聞いてにゃあ';
       };
-      audioPlayer.onerror = function () { speaking = false; speak(fallbackText); };
+      audioPlayer.onerror = fallbackOnce;
       var promise = audioPlayer.play();
-      if (promise && promise.catch) promise.catch(function () { speaking = false; speak(fallbackText); });
+      if (promise && promise.catch) promise.catch(fallbackOnce);
     } catch (e) {
       speaking = false;
       speak(fallbackText);
@@ -541,13 +553,20 @@
     }
     if (speaking) {
       window.speechSynthesis.cancel();
-      if (audioPlayer) { try { audioPlayer.pause(); } catch (e) {} }
+      if (audioPlayer) {
+        audioPlayer.onerror = null;
+        audioPlayer.onended = null;
+        try { audioPlayer.pause(); } catch (e) {}
+      }
       speaking = false;
       $('talkSub').textContent = 'タップして、天気・ゴミ・予定を聞いてにゃあ';
       return;
     }
     finalText = ''; interimText = ''; heardText = '';
     audioPlayer = $('voicePlayer');
+    audioPlayer.onerror = null;
+    audioPlayer.onended = null;
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     audioPlayer.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
     var primePromise = audioPlayer.play();
     if (primePromise && primePromise.then) primePromise.then(function () { audioPlayer.pause(); }).catch(function () {});
